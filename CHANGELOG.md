@@ -9,6 +9,7 @@ Successor to [salesking/sepa_king](https://github.com/salesking/sepa_king) (unma
 - **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written as `OrgnlDbtrAcct/Id/Othr/Id` (current EPC rulebook) instead of `OrgnlDbtrAgt/FinInstnId/Othr/Id`; the EPC AOS profiles (`iso.pain.008.002.02`, `iso.pain.008.003.02`) keep the legacy location
 - **BREAKING**: combining `same_mandate_new_debtor_agent` with `original_debtor_account` raises `SEPA::ValidationError`
 - `initiation_source_name` on a profile without the capability raises the standard "requires capability :initiation_source" message
+- Bump development dependencies: rubocop 1.93.0, rubocop-performance 1.27.0, rubocop-rspec 3.11.0, simplecov 1.3.2 (1.2.0 on Ruby 3.2)
 
 ### Fixed
 
