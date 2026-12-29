@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 module SEPA
-  # Validates nested ActiveModel objects and propagates their errors.
   # Usage: validates_with NestedModelValidator, attributes: :address, with: Address
   class NestedModelValidator < ActiveModel::EachValidator
     def validate_each(record, attribute, value)

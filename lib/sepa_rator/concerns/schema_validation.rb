@@ -5,8 +5,7 @@ module SEPA
     DEFAULT_SCHEMA_ROOT = File.expand_path('../../schema', __dir__).freeze
     # So missing-schema errors can name the companion gem to install.
     SCHEMA_GEMS = { 'at' => 'sepa_rator-at', 'dk' => 'sepa_rator-dk', 'sps' => 'sepa_rator-sps' }.freeze
-    # Keyed by resolved absolute path so a late-registered root takes
-    # effect immediately.
+    # Keyed by resolved absolute path so a late-registered root takes effect immediately.
     SCHEMA_CACHE = {} # rubocop:disable Style/MutableConstant -- intentional cache
     SCHEMA_CACHE_MUTEX = Mutex.new
     TRANSACTION = "local-name()='CdtTrfTxInf' or local-name()='DrctDbtTxInf'"
@@ -56,9 +55,8 @@ module SEPA
       "transaction #{element.at_css('PmtId > EndToEndId')&.text} (number #{numbers[element]})"
     end
 
-    # Values can carry personal data (IBAN, names); element names cannot, and
-    # dropping their namespace keeps them under the redaction threshold.
-    # `.*` is greedy because the value itself can hold an apostrophe.
+    # Values can carry personal data and apostrophes (hence the greedy `.*`); element names
+    # stay under the redaction threshold without their namespace.
     def sanitize_schema_error(message)
       message.gsub(/\{http[^}]*\}|\{urn[^}]*\}/, '')
              .sub(/(The value |Element '[^']*': )'(.*)'(?= (?:has|is) )/m) { "#{::Regexp.last_match(1)}'#{redact(::Regexp.last_match(2))}'" }

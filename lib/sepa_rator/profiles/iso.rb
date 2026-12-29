@@ -2,18 +2,15 @@
 
 module SEPA
   module Profiles
-    # ISO 20022 generic profiles. These apply the raw ISO XSDs with no
-    # community-level restriction, except the EPC AOS subsets. EPC, SPS and GB
-    # compose from them via `Profile#with`.
+    # Raw ISO 20022 XSDs without community rules, except the EPC AOS subsets.
+    # EPC, SPS and GB compose from them via `Profile#with`.
     module ISO
       STAGE = Builders::Transaction
       CT_STAGE = Builders::CreditTransfer::Transaction
       DD_STAGE = Builders::DirectDebit::Transaction
       private_constant :STAGE, :CT_STAGE, :DD_STAGE
 
-      # XSD element order: PmtId → Amt → [MndtRltdInf] → [UltmtDbtr] → [CdtrAgt] →
-      #   [Cdtr] → [CdtrAcct] → [UltmtCdtr] → [InstrForCdtrAgt] →
-      #   [InstrForDbtrAgt] → [Purp] → [RgltryRptg] → [RmtInf]
+      # The order of the elements in the XSD.
       CREDIT_TRANSFER_STAGES = [
         STAGE::PaymentId,
         CT_STAGE::Amount,
@@ -30,8 +27,7 @@ module SEPA
         STAGE::RemittanceInformation
       ].freeze
 
-      # XSD element order: PmtId → InstdAmt → DrctDbtTx → [UltmtCdtr] → DbtrAgt →
-      #   Dbtr → DbtrAcct → [UltmtDbtr] → [Purp] → [RmtInf]
+      # The order of the elements in the XSD.
       DIRECT_DEBIT_STAGES = [
         STAGE::PaymentId,
         DD_STAGE::Amount,

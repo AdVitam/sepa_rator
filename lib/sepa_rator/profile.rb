@@ -107,8 +107,6 @@ module SEPA
         code.nil? || @known_countries.include?(code)
       end
 
-      # Register a (country, version) → profile mapping used by
-      # `Message.new(country:, version:)` to resolve the recommended profile.
       def set_country_default(country:, version:, profile:)
         versions = ((@country_defaults[profile.family] ||= {})[country] ||= {})
         existing = versions[version]
@@ -121,15 +119,9 @@ module SEPA
         versions[version] = profile
       end
 
-      # Resolve a (family, country, version) triple to the recommended profile.
-      # Falls back to the generic `country: nil` entry when the requested
-      # country is a known SEPA country without a dedicated profile.
+      # A SEPA country without a profile of its own uses the generic one (`nil`).
       #
-      # @raise [ArgumentError] when the family is unknown
-      # @raise [SEPA::UnknownCountryError] when the country is not in the
-      #   SEPA allow-list (catches typos)
-      # @raise [SEPA::UnsupportedVersionError] when the version is unknown for
-      #   the resolved country
+      # @raise [ArgumentError, SEPA::UnknownCountryError, SEPA::UnsupportedVersionError]
       def recommended(family:, country: nil, version: :latest)
         raise SEPA::UnknownCountryError.new(country: country, known_countries: @known_countries.to_a) unless known_country?(country)
 

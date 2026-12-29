@@ -180,10 +180,7 @@ RSpec.describe SEPA::ProfileRegistry do
     end
 
     it 'raises ArgumentError when the family has no default profiles registered at all' do
-      # Synthetic defaults: only :credit_transfer is populated, :fr has an
-      # entry, but no :nil fallback. Querying country :xx (in the
-      # allow-list but not in the per-country hash) falls through to nil
-      # which is also absent → "No default profiles registered".
+      # :xx is a known country without a profile, and there is no generic (`nil`) entry to fall back to.
       described_class.instance_variable_set(
         :@country_defaults, credit_transfer: { fr: { latest: :dummy } }
       )

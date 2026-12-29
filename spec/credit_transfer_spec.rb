@@ -5,9 +5,6 @@ require 'spec_helper'
 RSpec.describe SEPA::CreditTransfer do
   let(:message_id_regex) { %r{MSG/[0-9a-f]{28}} }
 
-  # Shorthand constants for the ISO profiles exercised throughout this spec.
-  # Note that specs that need a specific variant instantiate a fresh message
-  # via `build_ct(profile)` — the principle is one instance = one profile.
   let(:sct_03) { SEPA::Profiles::ISO::SCT_03 }
   let(:sct_09) { SEPA::Profiles::ISO::SCT_09 }
   let(:sct_13) { SEPA::Profiles::ISO::SCT_13 }
@@ -542,10 +539,7 @@ RSpec.describe SEPA::CreditTransfer do
       end
 
       it 'derives schemaLocation from File.basename(profile.xsd_path), not iso_schema' do
-        # Building the attribute directly so we don't need a real XSD file on
-        # disk. The real-world case is a DK GBIC5 profile whose xsd_path is
-        # `dk/pain.001.001.09_AXZ_GBIC5.xsd` — the header must advertise that
-        # filename, not `pain.001.001.09.xsd`.
+        # Read directly: this XSD does not exist on disk, `to_xml` would raise.
         profile = SEPA::Profiles::ISO::SCT_09.with(
           id: 'test.dk.sct.09.gbic5',
           xsd_path: 'dk/pain.001.001.09_AXZ_GBIC5.xsd'

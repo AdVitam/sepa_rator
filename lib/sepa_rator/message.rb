@@ -26,20 +26,11 @@ module SEPA
 
     class_attribute :account_class, :transaction_class, instance_writer: false
 
-    # @param profile [SEPA::Profile, nil] explicit profile object. Mutually
-    #   exclusive with `country:` and `version:`. Power-user path.
-    # @param country [Symbol, nil] country code of **the bank that will receive
-    #   and process this XML file** (not the beneficiary's bank). Resolves to
-    #   the country-specific profile via {ProfileRegistry.recommended}. Falls
-    #   back to the generic SEPA/EPC profile when the country has no dedicated
-    #   variant registered.
-    # @param version [Symbol] semantic version hint (`:latest`, `:v09`, `:v13`,
-    #   …). Defaults to `:latest`.
-    # @param account_options [Hash] attributes for the debtor/creditor account
-    #   (`:name`, `:iban`, `:bic`, …).
-    # @raise [ArgumentError] if `profile:` is mixed with `country:` / `version:`
-    # @raise [SEPA::UnsupportedVersionError] if the requested version is not
-    #   registered for the resolved country
+    # @param country [Symbol, nil] country of the bank that receives the file, not of the beneficiary's
+    # @param version [Symbol] `:latest`, `:v09`, `:v13`, …
+    # @param profile [SEPA::Profile, nil] excludes `country:` and `version:`
+    # @param account_options [Hash] attributes of your own account (`:name`, `:iban`, `:bic`, …)
+    # @raise [ArgumentError, SEPA::UnknownCountryError, SEPA::UnsupportedVersionError]
     def initialize(country: nil, version: :latest, profile: nil, **account_options)
       @profile = resolve_profile(country: country, version: version, profile: profile)
       @groups = {}
@@ -60,8 +51,7 @@ module SEPA
       @initiation_source_provider = source_text(:initiation_source_provider, value)
     end
 
-    # Add a transaction to the message, validated against its own rules and the
-    # profile's validators. The stored transaction is a frozen copy.
+    # Stores a frozen copy, checked against the rules of the profile.
     #
     # @param options [Hash] transaction attributes
     # @raise [SEPA::ValidationError] if the transaction is invalid
@@ -91,8 +81,6 @@ module SEPA
     # @!method valid?
     #   Checks the values and the rules of the profile. Only {#to_xml} runs the XSD.
 
-    # Generate the SEPA XML document using the profile provided at construction.
-    #
     # @return [String] UTF-8 encoded XML
     # @raise [SEPA::ValidationError] if the message or account is invalid
     # @raise [SEPA::SchemaValidationError] if the generated XML fails XSD validation
@@ -196,9 +184,6 @@ module SEPA
       profile.validators.each { |validator| validator.validate(record, profile) }
     end
 
-    # Resolves the (country, version, profile) triple to a single Profile.
-    # Passing `profile:` bypasses the country/version lookup entirely; the
-    # two are mutually exclusive.
     def resolve_profile(country:, version:, profile:)
       return ProfileRegistry.recommended(family: self.class::FAMILY, country: country, version: version) unless profile
 

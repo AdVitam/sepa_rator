@@ -85,9 +85,7 @@ Metrics/ClassLength:
 Metrics/ModuleLength:
   Max: 220
 
-# Profile constants are named after ISO 20022 schema versions (SCT_03, SDD_08, ...),
-# which use numeric suffixes intentionally. The same applies to `let(:sdd_02)` helpers
-# in specs — the version is part of the identity, not an incidental index.
+# Profiles and their spec helpers are named after ISO 20022 schema versions (SCT_03, sdd_08).
 Naming/VariableNumber:
   Enabled: false
 

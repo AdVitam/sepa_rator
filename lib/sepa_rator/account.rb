@@ -23,16 +23,13 @@ module SEPA
     validates_with NestedModelValidator, attributes: :address, with: Address
     validates_with NestedModelValidator, attributes: :contact_details, with: ContactDetails
 
-    # @param _builder [Nokogiri::XML::Builder]
-    # @param _profile [SEPA::Profile]
     # @abstract Override in subclasses to emit an `<Id>` block inside `<InitgPty>`.
     def initiating_party_id(_builder, _profile); end
 
     # @return [Array<String>] identifiers the caller set for `InitgPty/Id`
     def initiating_party_identifiers = [initiating_party_bic, initiating_party_lei].compact
 
-    # Identifiers checked by the profile's {Rules}.
-    # @abstract
+    # @abstract Identifiers checked by the profile's {Rules}.
     def references = {}.freeze
 
     protected
