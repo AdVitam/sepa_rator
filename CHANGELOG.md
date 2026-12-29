@@ -23,8 +23,6 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 ### Changed
 
 - **BREAKING**: Ruby 3.3 and Nokogiri 1.17 are the minimum versions; companion gems require `sepa_rator ~> 3.0`
-- **BREAKING**: `:latest` is `:v09` for credit transfers and `:v08` for direct debits; `:v13` and `:v12` must be asked for
-- **BREAKING**: `:de`, `:at` and `:ch` (credit transfers) without `version:` need their companion gem
 - **BREAKING**: `requested_date` defaults to today (credit transfer) or tomorrow (direct debit); 1999-01-01 is refused
 - **BREAKING**: unknown visible characters become `.` instead of being removed
 - **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles, mandate references included

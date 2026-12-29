@@ -25,7 +25,7 @@ national variants (CFONB for France, DK/DFÜ for Germany, …) first-class.
 gem 'sepa_rator', '~> 3.0'
 ```
 
-German, Austrian and Swiss files are validated against a national XSD, shipped in a companion gem:
+Before `:v13`/`:v12`, German, Austrian and Swiss files are validated against a national XSD, shipped in a companion gem:
 
 ```ruby
 gem 'sepa_rator-dk'  # country: :de
@@ -94,7 +94,7 @@ beneficiary's or the payer's. A company with a French bank writes `country: :fr`
 
 ```ruby
 SEPA::CreditTransfer.new(country: :fr, name: 'Acme SAS', iban: 'FR7630006000011234567890189')
-# => SEPA::Profiles::CFONB::SCT_09
+# => SEPA::Profiles::CFONB::SCT_13
 ```
 
 | `country:` | Namespace | Rules |
@@ -113,9 +113,9 @@ A country outside the SEPA area raises `SEPA::UnknownCountryError`.
 
 | | Credit transfer | Direct debit |
 |---|---|---|
-| `:latest` (default): in force in the EPC, CFONB, DK and SIX guides | `:v09` (`pain.001.001.09`) | `:v08` (`pain.008.001.08`) |
-| Previous version | `:v03` (`pain.001.001.03`) | `:v02` (`pain.008.001.02`) |
-| Newer, only if your bank asks for it | `:v13` (`pain.001.001.13`) | `:v12` (`pain.008.001.12`) |
+| `:latest` (default) | `:v13` (`pain.001.001.13`) | `:v12` (`pain.008.001.12`) |
+| The one in the EPC, CFONB, DK and SIX guides: pin it if your bank does not take the latest | `:v09` (`pain.001.001.09`) | `:v08` (`pain.008.001.08`) |
+| Older | `:v03` (`pain.001.001.03`) | `:v02` (`pain.008.001.02`) |
 
 ```ruby
 SEPA::CreditTransfer.new(country: :fr, version: :v03, name: 'Acme SAS', iban: 'FR7630006000011234567890189')

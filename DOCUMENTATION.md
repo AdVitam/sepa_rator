@@ -407,7 +407,7 @@ A broken rule names the profile, the field and the values it expects:
 begin
   sct.add_transaction(name: 'Creditor AG', iban: 'DE37112589611964645802', amount: 10, currency: 'CHF')
 rescue SEPA::ValidationError => e
-  e.message # => "[epc.sct.09] currency \"CHF\" is not allowed, expected \"EUR\""
+  e.message # => "[epc.sct.13] currency \"CHF\" is not allowed, expected \"EUR\""
 end
 ```
 
@@ -493,9 +493,6 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | Change in 3.0 | What to do |
 |---|---|
 | Ruby 3.3 and Nokogiri 1.17 are required | Upgrade them |
-| `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12`. These schemas have shorter fields: `street_name` 70 characters, `town_name`, `town_location_name`, `district_name` and `building_name` 35, instead of 140, and `initiating_party_identifier` 35 instead of 256 | Shorten them, or pass `version: :v13` or `:v12` |
-| For the same reason, `:latest` refuses `care_of`, `unit_number`, `url_address`, `initiation_source_*`, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code`, `type_proprietary`, `preferred_method: 'ONLI'` and any code of `instructions_for_creditor_agent` other than `CHQB`, `HOLD`, `PHOB` and `TELB` | Drop them, or pass `version: :v13` or `:v12` |
-| `:de`, `:at` and `:ch` (credit transfers) without `version:` are now checked against a national XSD, which refuses fields that passed, such as contact details, `agent_lei` or `uetr` | Add the [companion gem](README.md#installation) and check the [fields](#fields-by-version-and-profile) you use, or pass `version: :v13` or `:v12` |
 | `requested_date` defaults to today or tomorrow instead of 1999-01-01, now refused | Drop 1999-01-01, pass a real date or none |
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
 | A transaction is frozen once added, and so are `transactions` and `grouped_transactions` | Set everything in `add_transaction` |

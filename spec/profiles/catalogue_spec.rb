@@ -92,9 +92,9 @@ RSpec.describe SEPA::Profiles do
 
     { nil => 'epc', it: 'epc', gr: 'epc', bg: 'epc', me: 'epc', rs: 'epc', je: 'epc',
       fr: 'cfonb', nl: 'nl', de: 'dk', at: 'at', ch: 'sps', gb: 'gb' }.each do |country, layer|
-      it "resolves country: #{country.inspect} to the #{layer} profiles, :latest being v09 and v08" do
-        expect(resolved(:credit_transfer, country)).to eq(["#{layer}.sct.09", "#{layer}.sct.03", "#{layer}.sct.09", "#{layer}.sct.13"])
-        expect(resolved(:direct_debit, country)).to eq(["#{layer}.sdd.08", "#{layer}.sdd.02", "#{layer}.sdd.08", "#{layer}.sdd.12"])
+      it "resolves country: #{country.inspect} to the #{layer} profiles, :latest being v13 and v12" do
+        expect(resolved(:credit_transfer, country)).to eq(["#{layer}.sct.13", "#{layer}.sct.03", "#{layer}.sct.09", "#{layer}.sct.13"])
+        expect(resolved(:direct_debit, country)).to eq(["#{layer}.sdd.12", "#{layer}.sdd.02", "#{layer}.sdd.08", "#{layer}.sdd.12"])
       end
     end
   end

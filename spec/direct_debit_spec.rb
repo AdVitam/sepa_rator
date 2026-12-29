@@ -16,7 +16,7 @@ RSpec.describe SEPA::DirectDebit do
       sdd = SEPA::DirectDebit.new(name: SEPA::TestData::CREDITOR_NAME, iban: SEPA::TestData::DEBTOR_IBAN,
                                   bic: SEPA::TestData::DEBTOR_BIC,
                                   creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER)
-      expect(sdd.profile).to equal(SEPA::Profiles::EPC::SDD_08)
+      expect(sdd.profile).to equal(SEPA::Profiles::EPC::SDD_12)
     end
 
     it 'rejects a CreditTransfer profile' do

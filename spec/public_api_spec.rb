@@ -14,29 +14,29 @@ RSpec.describe 'Public API: country / version / profile' do
   describe 'Level 0 — no profile, no country (generic SEPA default)' do
     it 'resolves CreditTransfer to EPC SCT latest' do
       sct = SEPA::CreditTransfer.new(**account_attrs)
-      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_09)
+      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_13)
     end
 
     it 'resolves DirectDebit to EPC SDD latest' do
       sdd = SEPA::DirectDebit.new(**creditor_attrs)
-      expect(sdd.profile).to equal(SEPA::Profiles::EPC::SDD_08)
+      expect(sdd.profile).to equal(SEPA::Profiles::EPC::SDD_12)
     end
   end
 
   describe 'Level 1 — country hint' do
     it 'resolves country: :fr to CFONB for CreditTransfer' do
       sct = SEPA::CreditTransfer.new(country: :fr, **account_attrs)
-      expect(sct.profile).to equal(SEPA::Profiles::CFONB::SCT_09)
+      expect(sct.profile).to equal(SEPA::Profiles::CFONB::SCT_13)
     end
 
     it 'resolves country: :fr to CFONB for DirectDebit' do
       sdd = SEPA::DirectDebit.new(country: :fr, **creditor_attrs)
-      expect(sdd.profile).to equal(SEPA::Profiles::CFONB::SDD_08)
+      expect(sdd.profile).to equal(SEPA::Profiles::CFONB::SDD_12)
     end
 
     it 'falls back to generic EPC for a country without dedicated profiles' do
       sct = SEPA::CreditTransfer.new(country: :it, **account_attrs)
-      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_09)
+      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_13)
     end
 
     it 'raises UnknownCountryError on a typoed country symbol' do
@@ -54,7 +54,7 @@ RSpec.describe 'Public API: country / version / profile' do
 
     it 'accepts country: nil explicitly' do
       sct = SEPA::CreditTransfer.new(country: nil, **account_attrs)
-      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_09)
+      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_13)
     end
   end
 
