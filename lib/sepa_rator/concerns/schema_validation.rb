@@ -35,20 +35,26 @@ module SEPA
       validation_errors = xsd.validate(document)
       return if validation_errors.empty?
 
-      located = validation_errors.map { |error| [transaction_reference(document, error), sanitize_schema_error(error.message)] }
-      details = located.map { |reference, message| reference ? "transaction #{reference}: #{message}" : message }
+      located = validation_errors.map { |error| [faulty_element(document, error), sanitize_schema_error(error.message)] }
+      details = located.map { |element, message| [element_label(element), message].compact.join(': ') }
       raise SEPA::SchemaValidationError.new(
         "Incompatible with profile #{profile.id}: #{details.join(', ')}",
         validation_errors.map(&:message),
-        transaction_references: located.filter_map(&:first).uniq
+        transaction_references: located.filter_map(&:first).uniq.flat_map { |element| element.css('PmtId > EndToEndId').map(&:text) }.uniq
       )
     end
 
-    # Error paths are positional: `/*/*/*[2]/*[149]/…`.
-    def transaction_reference(document, error)
+    # The transaction, else the payment block. Error paths are positional: `/*/*/*[2]/*[149]/…`.
+    def faulty_element(document, error)
       node = error.path && document.at_xpath(error.path)
-      transaction = node&.at_xpath("ancestor-or-self::*[local-name()='CdtTrfTxInf' or local-name()='DrctDbtTxInf']")
-      transaction&.at_css('PmtId > EndToEndId')&.text
+      node&.at_xpath("ancestor-or-self::*[local-name()='CdtTrfTxInf' or local-name()='DrctDbtTxInf' or local-name()='PmtInf'][1]")
+    end
+
+    def element_label(element)
+      return unless element
+      return "payment block #{element.at_css('PmtInfId').text}" if element.name == 'PmtInf'
+
+      "transaction #{element.at_css('PmtId > EndToEndId').text}"
     end
 
     # Values can carry personal data (IBAN, names); element names cannot, and

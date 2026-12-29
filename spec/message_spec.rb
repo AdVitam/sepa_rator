@@ -11,6 +11,10 @@ class DummyMessage < SEPA::Message
   XML_MAIN_TAG = :Dummy
   self.account_class = SEPA::Account
   self.transaction_class = DummyTransaction
+
+  private
+
+  def transaction_group(transaction) = transaction
 end
 
 # A profile reserved for unit tests of the abstract Message base class.

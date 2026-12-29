@@ -26,6 +26,9 @@ module SEPA
 
       def initialize(*schemes)
         super()
+        invalid = schemes.find { |scheme| !scheme.is_a?(Hash) || !scheme.values.all?(Enumerable) }
+        raise ArgumentError, "a scheme maps each field to a list or a range of values, got #{invalid.inspect}" if invalid
+
         @schemes = schemes.freeze
         @fields = schemes.flat_map(&:keys).uniq.freeze
         freeze

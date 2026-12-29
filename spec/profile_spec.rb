@@ -88,6 +88,11 @@ RSpec.describe SEPA::Profile do
       end.to raise_error(ArgumentError, /transaction_stages contains .* which does not respond to \.call/)
     end
 
+    it 'rejects a missing id, and features that are not ProfileFeatures' do
+      expect { base.with(id: nil) }.to raise_error(ArgumentError, /id must be a String, got nil/)
+      expect { described_class.new(**base.to_h, features: { bic_tag: :BIC }) }.to raise_error(ArgumentError, /must be a SEPA::ProfileFeatures, got Hash/)
+    end
+
     it 'rejects a validator that does not respond to .validate' do
       expect { base.with(validators: [Object.new]) }
         .to raise_error(ArgumentError, /validators contains .* which does not respond to \.validate/)

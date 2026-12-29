@@ -36,10 +36,10 @@ RSpec.describe SEPA::Profiles do
 
   def message_with(profile, address_kind)
     if profile.family == :credit_transfer
-      creditor_address = SEPA::CreditorAddress.new(address(address_kind))
+      creditor_address = SEPA::Address.new(address(address_kind))
       build_ct(profile) { |sct| sct.add_transaction(credit_transfer_transaction(name: 'José García & Co.', creditor_address: creditor_address)) }
     else
-      debtor_address = SEPA::DebtorAddress.new(address(address_kind))
+      debtor_address = SEPA::Address.new(address(address_kind))
       build_dd(profile) { |sdd| sdd.add_transaction(direct_debit_transaction(name: 'José García & Co.', debtor_address: debtor_address)) }
     end
   end

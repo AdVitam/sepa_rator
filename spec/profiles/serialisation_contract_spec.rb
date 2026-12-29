@@ -47,7 +47,7 @@ module SerialisationContract
     credit_transfer_mandate_date_of_signature: [Date.new(2020, 2, 29), '<DtOfSgntr>2020-02-29</DtOfSgntr>'],
     credit_transfer_mandate_frequency: %w[MNTH <Tp>MNTH</Tp>],
     creditor_contact_details: [SEPA::ContactDetails.new(name: 'Contact Marker'), '<Nm>Contact Marker</Nm>'],
-    creditor_address: [SEPA::CreditorAddress.new(country_code: 'AT', town_name: 'Town Marker'), '<TwnNm>Town Marker</TwnNm>']
+    creditor_address: [SEPA::Address.new(country_code: 'AT', town_name: 'Town Marker'), '<TwnNm>Town Marker</TwnNm>']
   ).freeze
   DIRECT_DEBIT = TRANSACTION.merge(
     local_instrument: %w[B2B <Cd>B2B</Cd>],
@@ -59,7 +59,7 @@ module SerialisationContract
     creditor_account: [SEPA::CreditorAccount.new(name: 'Other Creditor', bic: 'RABONL2U', iban: 'NL08RABO0135742099',
                                                  creditor_identifier: 'NL53ZZZ091734220000'), '<Nm>Other Creditor</Nm>'],
     debtor_contact_details: [SEPA::ContactDetails.new(name: 'Contact Marker'), '<Nm>Contact Marker</Nm>'],
-    debtor_address: [SEPA::DebtorAddress.new(country_code: 'AT', town_name: 'Town Marker'), '<TwnNm>Town Marker</TwnNm>']
+    debtor_address: [SEPA::Address.new(country_code: 'AT', town_name: 'Town Marker'), '<TwnNm>Town Marker</TwnNm>']
   ).freeze
   MESSAGE = {
     initiation_source_name: ['Source Marker', '<Nm>Source Marker</Nm>'],
@@ -69,6 +69,8 @@ module SerialisationContract
     credit_transfer: { message: MESSAGE, account: DEBTOR_ACCOUNT, transaction: CREDIT_TRANSFER },
     direct_debit: { message: MESSAGE, account: ACCOUNT, transaction: DIRECT_DEBIT }
   }.freeze
+
+  OTHER_CREDITOR = { creditor_account: DIRECT_DEBIT[:creditor_account].first }.freeze
 
   # Fields that only make sense with another one.
   COMPANIONS = {
@@ -93,9 +95,9 @@ RSpec.describe SEPA::ProfileRegistry do
     SEPA::ProfileRegistry.all.select { |profile| profile.family == family && profile.id.match?(/\A(iso|epc|cfonb|nl|gb|at|dk|sps)\./) }
   end
 
-  def outcome(profile, target, attributes, marker)
+  def outcome(profile, target, attributes, marker, transaction: {})
     attributes = { remittance_information: nil, **attributes } if attributes.keys.grep(/remittance/).any?
-    options = { message: {}, account: {}, transaction: {}, target => attributes }
+    options = { message: {}, account: {}, transaction: transaction, target => attributes }
     subject = if profile.family == :direct_debit
                 build_dd(profile, options[:account]) { |sdd| sdd.add_transaction(direct_debit_transaction(options[:transaction])) }
               else
@@ -128,6 +130,16 @@ RSpec.describe SEPA::ProfileRegistry do
           expect(lost.map(&:id)).to be_empty
         end
       end
+    end
+  end
+
+  SerialisationContract::ACCOUNT.each do |field, (value, marker)|
+    it "writes or rejects direct_debit account.#{field} when every transaction has its own creditor_account" do
+      lost = profiles(:direct_debit).select do |profile|
+        outcome(profile, :account, { field => value }, marker, transaction: SerialisationContract::OTHER_CREDITOR) == :lost
+      end
+
+      expect(lost.map(&:id)).to be_empty
     end
   end
 

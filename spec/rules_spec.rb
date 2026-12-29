@@ -83,6 +83,34 @@ RSpec.describe SEPA::Rules do
     expect(schemes.flat_map { |scheme| [scheme, *scheme.values] }).to all(be_frozen)
   end
 
+  it 'rejects a scheme whose values are not a list or a range' do
+    [{ currency: 'EUR' }, { currency: nil }, %w[EUR]].each do |scheme|
+      expect { SEPA::Rules::Payment.new(SEPA::Rules::Payment::SEPA_TRANSFER, scheme) }.to raise_error(ArgumentError, /a scheme maps each field/)
+    end
+  end
+
+  it 'makes the message invalid when it breaks a rule of the profile' do
+    sct = build_ct(SEPA::Profiles::EPC::SCT_09, clearing_id: '99001') { |message| message.add_transaction(credit_transfer_transaction) }
+
+    expect(sct).not_to be_valid
+    expect(sct.errors[:base]).to eq(['[epc.sct.09] account.clearing_id is not allowed, use the bic'])
+  end
+
+  it 'reports a malformed account without running the rules on it' do
+    sct = build_ct(SEPA::Profiles::EPC::SCT_09, address: '1 rue de Rivoli') { |message| message.add_transaction(credit_transfer_transaction) }
+
+    expect(sct).not_to be_valid
+    expect(sct.errors.full_messages).to eq(['Account Address must be a SEPA::Address, not String'])
+  end
+
+  it 'refuses a national bank code for the creditor of a SEPA direct debit' do
+    other = SEPA::CreditorAccount.new(name: 'Other', iban: 'CH9300762011623852957', clearing_id: '00762', creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER)
+
+    [SEPA::Profiles::EPC::SDD_08, SEPA::Profiles::SPS::SDD_08].each do |profile|
+      expect { collect(profile, creditor_account: other) }.to raise_error(SEPA::ValidationError, /creditor_account\.clearing_id is not allowed/)
+    end
+  end
+
   describe 'references in every profile' do
     def written(profile, reference)
       message = if profile.family == :direct_debit
@@ -151,13 +179,13 @@ RSpec.describe SEPA::Rules do
     let(:without_town) { { country_code: 'FR', street_name: 'rue de Rivoli' } }
 
     it 'checks the account, the counterparty and the creditor override' do
-      expect { write(SEPA::Profiles::CFONB::SCT_09, address: SEPA::DebtorAddress.new(without_town)) }
+      expect { write(SEPA::Profiles::CFONB::SCT_09, address: SEPA::Address.new(without_town)) }
         .to raise_error(SEPA::ValidationError, /account\.address must include town_name/)
-      expect { transfer(SEPA::Profiles::CFONB::SCT_09, creditor_address: SEPA::CreditorAddress.new(without_town)) }
+      expect { transfer(SEPA::Profiles::CFONB::SCT_09, creditor_address: SEPA::Address.new(without_town)) }
         .to raise_error(SEPA::ValidationError, /creditor_address must include town_name/)
 
       override = SEPA::CreditorAccount.new(name: 'Creditor Inc.', bic: 'RABONL2U', iban: 'NL08RABO0135742099',
-                                           creditor_identifier: 'NL53ZZZ091734220000', address: SEPA::CreditorAddress.new(without_town))
+                                           creditor_identifier: 'NL53ZZZ091734220000', address: SEPA::Address.new(without_town))
       expect { collect(SEPA::Profiles::CFONB::SDD_08, creditor_account: override) }
         .to raise_error(SEPA::ValidationError, /creditor_account\.address must include town_name/)
 

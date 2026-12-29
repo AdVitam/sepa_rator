@@ -35,10 +35,7 @@ module SEPA
 
     # Leaves out the validation state of ActiveModel, which a copy shares with its original.
     def freeze
-      instance_variables.each do |name|
-        value = instance_variable_get(name)
-        value.freeze if value.is_a?(String) || value.is_a?(CharsetApplicable)
-      end
+      each_nested_model { |_name, nested| nested.freeze }
       super
     end
 

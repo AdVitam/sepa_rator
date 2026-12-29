@@ -3,8 +3,8 @@
 module SEPA
   module Profiles
     # ISO 20022 generic profiles. These apply the raw ISO XSDs with no
-    # community-level restriction. They are the base from which EPC, CFONB,
-    # DK/DFÜ, CGI-MP etc. are composed via `Profile#with`.
+    # community-level restriction, except the EPC AOS subsets. EPC, SPS and GB
+    # compose from them via `Profile#with`.
     module ISO
       STAGE = Builders::Transaction
       CT_STAGE = Builders::CreditTransfer::Transaction

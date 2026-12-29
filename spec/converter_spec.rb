@@ -42,10 +42,17 @@ RSpec.describe SEPA::Converter do
       end
     end
 
-    it 'refuses a collection given as a single value' do
-      %i[label ref country email amount day].product([%w[a b], { a: 1 }]).each do |attribute, value|
+    it 'refuses a collection or an object without a text of its own' do
+      values = [%w[a b], { a: 1 }, Set['a'], 1..3, Struct.new(:a).new(1), Object.new, Data.define(:a).new(a: 1)]
+      %i[label ref country email amount day].product(values).each do |attribute, value|
         expect { model.new.public_send(:"#{attribute}=", value) }
           .to raise_error(SEPA::ValidationError, "#{attribute} must be a single value, got #{value.class}")
+      end
+    end
+
+    it 'converts any other value to its text' do
+      [:a, 12, true, Date.new(2026, 1, 2)].each do |value|
+        expect(model.new.tap { |instance| instance.label = value }.label).to eq(value.to_s)
       end
     end
 

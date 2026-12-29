@@ -20,6 +20,7 @@ module SEPA
     validates_length_of :initiation_source_provider, within: 1..35, allow_nil: true
     validates_presence_of :initiation_source_name, if: :initiation_source_provider
     validates :account, nested_model: Account
+    validate :validate_profile_rules
 
     class_attribute :account_class, :transaction_class, instance_writer: false
 
@@ -79,6 +80,9 @@ module SEPA
       @transactions ||= @groups.values.flatten(1).freeze
     end
 
+    # @!method valid?
+    #   Checks the values and the rules of the profile. Only {#to_xml} runs the XSD.
+
     # Generate the SEPA XML document using the profile provided at construction.
     #
     # @return [String] UTF-8 encoded XML
@@ -88,8 +92,6 @@ module SEPA
       # The account stays mutable after construction.
       admit(@account)
       raise SEPA::ValidationError, errors.full_messages.join("\n") unless valid?
-
-      run_validators(self)
 
       doc = Nokogiri::XML::Builder.new(encoding: 'UTF-8') do |builder|
         builder.Document(xml_namespace_attributes) do
@@ -165,11 +167,18 @@ module SEPA
     def charset = profile.features.charset
 
     def source_text(attribute, value)
-      Converter.refuse_collection(attribute, value)
-      charset.text(Converter.text(value))&.freeze
+      Converter.refuse_opaque(attribute, value)
+      charset.text(Converter.text(value))
     end
 
     def admit(model) = model.detach_nested_models.apply_charset(charset)
+
+    # The rules expect well-formed values.
+    def validate_profile_rules
+      run_validators(self) if errors.empty?
+    rescue SEPA::ValidationError => e
+      errors.add(:base, e.message)
+    end
 
     def run_validators(record)
       profile.validators.each { |validator| validator.validate(record, profile) }
@@ -205,12 +214,6 @@ module SEPA
         'xmlns:xsi': 'http://www.w3.org/2001/XMLSchema-instance',
         'xsi:schemaLocation': "#{profile.namespace} #{File.basename(profile.xsd_path)}"
       }
-    end
-
-    # @abstract Subclasses return a grouping key (Data struct) used to batch
-    #   transactions into separate PmtInf blocks.
-    def transaction_group(transaction)
-      transaction
     end
   end
 end

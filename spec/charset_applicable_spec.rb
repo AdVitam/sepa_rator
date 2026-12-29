@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe SEPA::CharsetApplicable do
-  let(:address) { SEPA::DebtorAddress.new(country_code: 'DE', town_name: 'München') }
+  let(:address) { SEPA::Address.new(country_code: 'DE', town_name: 'München') }
   let(:contact) { SEPA::ContactDetails.new(name: 'José', other_contacts: [{ channel_type: 'SKPE', id: 'josé' }]) }
   let(:creditor_account) do
     SEPA::CreditorAccount.new(name: 'Gläubiger', iban: SEPA::TestData::DEBTOR_IBAN, creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER,
@@ -41,6 +41,16 @@ RSpec.describe SEPA::CharsetApplicable do
     expect(transaction.debtor_address.town_name).to eq('Munchen')
   end
 
+  it 'does not freeze the texts of the caller' do
+    code = +'DE'
+    address.country_code = code
+    contact.email_address = 'a@example.com'
+    states = -> { [code, address.country_code, address.town_name, contact.name, contact.email_address].map(&:frozen?) }
+
+    expect { transaction }.not_to(change { states.call })
+    expect(code).not_to be_frozen
+  end
+
   it 'lets the caller validate and reuse objects already added' do
     message = direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08)
     objects = [address, contact, creditor_account]
@@ -59,6 +69,16 @@ RSpec.describe SEPA::CharsetApplicable do
 
     expect(message.to_xml).to have_xml('//Cdtr/PstlAdr/TwnNm', 'Munchen')
     expect(address.town_name).to eq('München')
+  end
+
+  it 'leaves e-mails, URLs and contact identifiers out of the conversion' do
+    details = SEPA::ContactDetails.new(name: 'A_B', email_address: 'jane_doe@example.com', url_address: 'https://example.com/~jane?a=1&b=2',
+                                       other_contacts: [{ channel_type: 'CHAT', id: 'jane_doe@chat' }])
+    xml = build_ct(SEPA::Profiles::EPC::SCT_13, contact_details: details) { |sct| sct.add_transaction(credit_transfer_transaction) }.to_xml
+
+    { Nm: 'A-B', EmailAdr: 'jane_doe@example.com', URLAdr: 'https://example.com/~jane?a=1&b=2', 'Othr/Id': 'jane_doe@chat' }.each do |tag, text|
+      expect(xml).to have_xml("//Dbtr/CtctDtls/#{tag}", text)
+    end
   end
 
   it 'rejects a text the character set empties' do
@@ -109,7 +129,7 @@ RSpec.describe SEPA::CharsetApplicable do
   end
 
   it 'refuses a collection given as a single nested value' do
-    [%w[a b], { a: 1 }].each do |value|
+    [%w[a b], { a: 1 }, Set['a'], Object.new].each do |value|
       entries = {
         instructions_for_creditor_agent: [{ code: value }, { instruction_info: value }],
         regulatory_reportings: [{ indicator: value }, { authority: { name: value } }, { authority: { country: value } },
@@ -120,6 +140,13 @@ RSpec.describe SEPA::CharsetApplicable do
         expect { SEPA::CreditTransferTransaction.new(attribute => [entry]) }.to raise_error(SEPA::ValidationError, /must be a single value, got #{value.class}/), entry.to_s
       end
       expect { SEPA::ContactDetails.new(other_contacts: [{ id: value }]) }.to raise_error(SEPA::ValidationError, /\Aid must be a single value/)
+    end
+  end
+
+  it 'refuses a Set or an object given as a list or inside one' do
+    [Set['a'], [Set['a']], [Object.new]].each do |value|
+      expect { SEPA::CreditTransferTransaction.new(additional_remittance_information: value) }
+        .to raise_error(SEPA::ValidationError, /\Aan entry must be a single value/), value.to_s
     end
   end
 

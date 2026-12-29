@@ -23,7 +23,26 @@ module SEPA
       errors.add(:base, 'CORE, COR1 AND B2B must not be mixed in one message!') if record.transactions.map(&:local_instrument).uniq.size > 1
     end
 
+    validate :validate_account_is_written
+
     private
+
+    # The name, IBAN, BIC and creditor identifier identify the account; the rest is content.
+    def validate_account_is_written
+      fields = %i[address agent_lei clearing_id]
+      fields << :contact_details if profile.features.exclusive_initiating_party
+      fields.select! { |field| account.public_send(field) }
+      return if fields.empty? || transactions.empty?
+
+      accounts = @groups.keys.map(&:account).uniq
+      fields.each do |field|
+        next if accounts.any? { |written| comparable(written.public_send(field)) == comparable(account.public_send(field)) }
+
+        errors.add(:base, "account.#{field} would be lost: every transaction has its own creditor_account")
+      end
+    end
+
+    def comparable(value) = value.respond_to?(:signature) ? value.signature : value
 
     def transaction_group(transaction)
       DirectDebitGroup.new(

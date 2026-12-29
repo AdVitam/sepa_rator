@@ -60,7 +60,7 @@ module SEPA
         return value if value.match?(@accepted)
 
         value = value.unicode_normalize(:nfc) unless value.ascii_only?
-        value.gsub(@rejected, @replacements).strip
+        value.gsub(@rejected, @replacements).strip.freeze
       end
 
       private
@@ -77,6 +77,7 @@ module SEPA
 
     attr_reader :id
 
+    # Always frozen: an attribute can be shared by several copies of a model.
     def self.sanitize(value)
       return if value.nil?
 
@@ -84,7 +85,7 @@ module SEPA
       text = String.new(text, encoding: Encoding::UTF_8) if text.encoding == Encoding::BINARY
       text = text.encode('UTF-8', invalid: :replace, undef: :replace, replace: '.').scrub('.') unless text.encoding == Encoding::UTF_8 && text.valid_encoding?
       text = text.gsub(CONTROL_SPACES, ' ').gsub(CONTROLS, '') if text.match?(CONTROLS)
-      text.strip
+      text.strip.freeze
     end
 
     def initialize(charset_id, text_body)

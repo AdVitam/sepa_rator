@@ -47,6 +47,8 @@ module SEPA
   ) do
     def initialize(**attrs)
       id = attrs[:id].inspect
+      raise ArgumentError, "Profile id must be a String, got #{id}" unless attrs[:id].is_a?(String)
+      raise ArgumentError, "Profile #{id} features must be a SEPA::ProfileFeatures, got #{attrs[:features].class}" unless attrs[:features].is_a?(ProfileFeatures)
       raise ArgumentError, "Profile #{id} has invalid family #{attrs[:family].inspect}; expected one of #{PROFILE_FAMILIES.inspect}" unless
         PROFILE_FAMILIES.include?(attrs[:family])
 

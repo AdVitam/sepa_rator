@@ -59,11 +59,11 @@ Your own account: the debtor of a credit transfer, the creditor of a direct debi
 | `iban` | **Required**, uppercase, no space |
 | `creditor_identifier` | **Required** for a direct debit, which has no other identifier |
 | `bic` | 8 or 11 characters. Optional except in the old `pain.001.002.03` and `pain.008.002.02` |
-| `clearing_id` | National bank code instead of a BIC, see [Switzerland](#switzerland) |
+| `clearing_id` | National bank code instead of a BIC: [Swiss](#switzerland) credit transfers and ISO profiles only |
 | `agent_lei` | LEI of your bank |
 | `address` | `SEPA::Address`, see [Addresses](#addresses) |
 | `contact_details` | `SEPA::ContactDetails`, see [Contact details](#contact-details) |
-| `initiating_party_bic`, `initiating_party_lei` | Identify the sender of the file (`InitgPty`) |
+| `initiating_party_bic`, `initiating_party_lei` | Identify the sender of the file (`InitgPty`). Refused in a transaction's `creditor_account` |
 | `initiating_party_identifier` | Same, credit transfer only: the number some banks give for bulk payments |
 | `initiating_party_scheme` | Name of the scheme of this identifier, max 35 characters |
 
@@ -113,7 +113,7 @@ A date is a `Date`, `Time`, `DateTime` or `'YYYY-MM-DD'` string. Bank holidays a
 | `service_level` | `SEPA`, `URGP` or `nil`. Default: `SEPA` in EUR, `nil` otherwise. An explicit `nil` is kept |
 | `local_instrument` | `INST` for an [instant transfer](#instant-credit-transfers) |
 | `category_purpose` | Purpose of the whole batch, max 4 characters (`SALA`, …) |
-| `clearing_id` | National bank code of the creditor, see [Switzerland](#switzerland) |
+| `clearing_id` | National bank code of the creditor: domestic [Swiss](#switzerland) payments and ISO profiles only |
 | `creditor_address`, `creditor_contact_details` | `SEPA::Address`, `SEPA::ContactDetails` |
 | `credit_transfer_mandate_id`, `credit_transfer_mandate_date_of_signature`, `credit_transfer_mandate_frequency` | `:v13` only. Frequency: `YEAR`, `MNTH`, `QURT`, `MIAN`, `WEEK`, `DAIL`, `ADHO`, `INDA` or `FRTN` |
 
@@ -127,7 +127,7 @@ See also [Instructions for the banks](#instructions-for-the-banks) and [Regulato
 | `mandate_date_of_signature` | **Required**, not in the future |
 | `local_instrument` | `CORE` (default) or `B2B`, the same for the whole message |
 | `sequence_type` | `OOFF` (default), `FRST`, `RCUR` or `FNAL` |
-| `creditor_account` | `SEPA::CreditorAccount` to use instead of the message account |
+| `creditor_account` | `SEPA::CreditorAccount` to use instead of the message account. When every transaction has one, the message account only names the sender: its `address`, `agent_lei` and `clearing_id` are refused, and in AT its `contact_details` |
 | `debtor_address`, `debtor_contact_details` | `SEPA::Address`, `SEPA::ContactDetails` |
 
 ```ruby
@@ -365,7 +365,7 @@ A field the schema does not have raises `SEPA::SchemaValidationError`. National 
 | `debtor_agent_instruction` | `:v09` | DK |
 | `instruction_for_debtor_agent`, `instructions_for_creditor_agent`, `regulatory_reportings` | All | DK, AT |
 | `additional_remittance_information`, reference types other than `SCOR` | All | DK, AT |
-| `clearing_id` of the account | All | DK, AT |
+| `clearing_id` | All | All, except ISO and SPS credit transfers |
 | Contact details | All | DK, AT, SPS credit transfers in `:v09` |
 | `address` of the account | All | AT in `:v09`/`:v08`; AT and DK in `:v03`/`:v02` take the unstructured form only |
 | `initiating_party_bic`, direct debit | All | DK in `:v02` |
@@ -373,8 +373,10 @@ A field the schema does not have raises `SEPA::SchemaValidationError`. National 
 | Initiation source, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` | `:v13` | |
 
 DK and AT have no `:v13`/`:v12` schema of their own: these versions use the ISO one and accept every field. The old EPC
-schemas refuse all of these fields except `initiating_party_scheme` and the unstructured form of `address`. In AT, only
-one of the `initiating_party_*` identifiers is allowed: it is written instead of your name in `InitgPty`.
+schemas refuse all of these fields except the unstructured form of `address` and, in credit transfers,
+`initiating_party_bic`, `initiating_party_identifier` and `initiating_party_scheme`. In AT `:v03`/`:v02` and
+`:v09`/`:v08`, only one of the `initiating_party_*` identifiers is allowed: it is written instead of your name in
+`InitgPty`.
 
 ## Errors
 
@@ -384,6 +386,7 @@ These errors inherit from `SEPA::Error`. A misuse of the API (unknown profile, m
 | Error | Raised by | When |
 |---|---|---|
 | `SEPA::ValidationError` | `add_transaction`, `to_xml` | A value is invalid or breaks a rule of the profile |
+| `SEPA::ValidationError` | `new` and any setter | A collection or an object is given as a text, a number or a date |
 | `SEPA::SchemaValidationError` | `to_xml` | The XSD refuses the file |
 | `SEPA::Error` | `to_xml` | The XSD is missing: the message names the [companion gem](README.md#installation) to add |
 | `SEPA::UnknownCountryError`, `SEPA::UnsupportedVersionError` | `new` | Wrong `country:` or `version:` |
@@ -398,8 +401,13 @@ rescue SEPA::ValidationError => e
 end
 ```
 
-A schema error names the transactions at fault. Its `message` hides values of 20 characters or more, `validation_errors`
-hides nothing. Both can hold personal data, such as a short name: think twice before you log them.
+`valid?` on a message checks its values and the rules of the profile, with the details in `errors`. It does not run the
+XSD: only `to_xml` does.
+
+A schema error names the transactions at fault: all those of the payment block when the field belongs to the block, such
+as `debtor_agent_instruction`, and none when it belongs to the header of the file. Its `message` hides values of 20
+characters or more, `validation_errors` hides nothing. Both can hold personal data, such as a short name: think twice
+before you log them.
 
 ```ruby
 sct.add_transaction(
@@ -418,8 +426,8 @@ end
 `SEPA::Profile#with` derives a profile from another one. `features:` is merged, any other field is replaced.
 
 A validator is any object that answers `validate(record, profile)` and raises `SEPA::ValidationError`. It is called by
-`add_transaction` with the transaction, then by `to_xml` with the message. `SEPA::Rules` holds the ones of the gem: `Payment`, `PostalAddress`,
-`References`, `SingleInitiatingParty`, `Swiss`, and the EPC sets `SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`,
+`add_transaction` with the transaction, then by `valid?` and `to_xml` with the message. `SEPA::Rules` holds the ones of the gem: `Payment`, `PostalAddress`,
+`References`, `BicOnly`, `SingleInitiatingParty`, `Swiss`, and the EPC sets `SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`,
 `SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
 
 ```ruby
@@ -473,7 +481,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | Change in 3.0 | What to do |
 |---|---|
 | Ruby 3.3 and Nokogiri 1.17 are required | Upgrade them |
-| `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12` | To stay on the newer schemas, pass `version: :v13` or `:v12` |
+| `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12`. These schemas have shorter addresses: `town_name` 35 characters and `street_name` 70, instead of 140 | Shorten them, or pass `version: :v13` or `:v12` |
 | `:de`, `:at` and `:ch` (credit transfers) without `version:` are now checked against a national XSD | Add the [companion gem](README.md#installation) |
 | `requested_date` defaults to today or tomorrow instead of 1999-01-01, now refused | Drop 1999-01-01, pass a real date or none |
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
@@ -489,11 +497,15 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `initiation_source_provider` alone is refused | Set `initiation_source_name` too |
 | `same_mandate_new_debtor_agent` only takes `true`, `false` or `nil` | Convert `'1'` or `'true'` yourself |
 | Unknown characters become `.` instead of being removed | Clean them up before, if you mind |
+| A text the character set empties, such as `«»`, is refused | Pass `nil` or a real text |
+| A collection or an object given as a text, a number or a date is refused in `new` and in the setters, no longer written in its Ruby form | Pass a `String` |
+| `SEPA::DebtorAddress` and `SEPA::CreditorAddress`, which added nothing, are gone | Use `SEPA::Address` |
+| In a direct debit, `address` or `agent_lei` of the message account is refused when every transaction has its own `creditor_account` | Set them on these accounts |
 | `SMNDA` is written in `OrgnlDbtrAcct` and cannot be combined with `original_debtor_account` | Set only one of them |
 | Custom profiles: `capabilities`, `supports?`, `extras` and `aliases:` are gone | Remove them, the XSD does this work |
 | Custom profiles: `accept_transaction`, `min_amount`, `requires_bic` and the address flags are gone | Add a validator, see [Custom profiles](#custom-profiles) |
 | `Profile#with` replaces `validators:` and the stages instead of merging them | Pass the full array: `[*profile.validators, mine]` |
-| Custom validators also receive the message, in `to_xml` | Start with `return unless record.is_a?(SEPA::Transaction)` |
+| Custom validators also receive the message, in `valid?` and `to_xml` | Start with `return unless record.is_a?(SEPA::Transaction)` |
 | Custom profiles: the builders duplicated in `Builders::CreditTransfer` and `Builders::DirectDebit` are gone | Use `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction` |
 | A reference type or issuer without `structured_remittance_information`, and unknown keys in nested hashes, are refused | Remove them, they were ignored |
 | `:ch`: a QR-IBAN without a `QRR` reference, an invalid `SCOR` reference in a domestic payment and any other reference type are refused | Fix the reference, see [Switzerland](#switzerland) |

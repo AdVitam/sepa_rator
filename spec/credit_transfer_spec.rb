@@ -43,7 +43,7 @@ RSpec.describe SEPA::CreditTransfer do
     end
 
     it 'stores a deep-frozen copy' do
-      address = SEPA::CreditorAddress.new(country_code: 'CH', town_name: 'Bern')
+      address = SEPA::Address.new(country_code: 'CH', town_name: 'Bern')
       sct = credit_transfer_message
       sct.add_transaction(credit_transfer_transaction(creditor_address: address))
       transaction = sct.transactions.first
@@ -92,7 +92,7 @@ RSpec.describe SEPA::CreditTransfer do
 
     context 'with creditor address using AdrLine (IBAN-only transfer)' do
       let(:setup) do
-        sca = SEPA::CreditorAddress.new(
+        sca = SEPA::Address.new(
           country_code: 'CH',
           address_line1: 'Mustergasse 123',
           address_line2: '1234 Musterstadt'
@@ -111,7 +111,7 @@ RSpec.describe SEPA::CreditTransfer do
 
     context 'with creditor address using structured fields' do
       let(:setup) do
-        sca = SEPA::CreditorAddress.new(
+        sca = SEPA::Address.new(
           country_code: 'CH',
           street_name: 'Mustergasse',
           building_number: '123',
@@ -567,7 +567,7 @@ RSpec.describe SEPA::CreditTransfer do
 
     context 'with PostalAddress24 fields' do
       let(:setup) do
-        address = SEPA::CreditorAddress.new(
+        address = SEPA::Address.new(
           country_code: 'DE', street_name: 'Hauptstrasse', building_number: '42',
           building_name: 'Tower A', floor: '3', post_code: '10115',
           town_name: 'Berlin', district_name: 'Berlin-Mitte'
@@ -592,7 +592,7 @@ RSpec.describe SEPA::CreditTransfer do
 
     context 'with PostalAddress27 fields' do
       let(:setup) do
-        address = SEPA::CreditorAddress.new(
+        address = SEPA::Address.new(
           country_code: 'DE', street_name: 'Hauptstrasse',
           care_of: 'c/o Max Mustermann', unit_number: '4B',
           post_code: '10115', town_name: 'Berlin'

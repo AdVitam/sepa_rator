@@ -106,13 +106,13 @@ RSpec.describe SEPA::CreditTransferTransaction do
 
   context 'Creditor Address' do
     it 'accepts valid address_line' do
-      expect(SEPA::CreditTransferTransaction).to accept(SEPA::CreditorAddress.new(
+      expect(SEPA::CreditTransferTransaction).to accept(SEPA::Address.new(
                                                           country_code: 'CH', address_line1: 'Musterstrasse 123', address_line2: '1234 Musterstadt'
                                                         ), for: :creditor_address)
     end
 
     it 'accepts valid structured address' do
-      expect(SEPA::CreditTransferTransaction).to accept(SEPA::CreditorAddress.new(
+      expect(SEPA::CreditTransferTransaction).to accept(SEPA::Address.new(
                                                           country_code: 'CH', street_name: 'Mustergasse', building_number: '123',
                                                           post_code: '1234', town_name: 'Musterstadt'
                                                         ), for: :creditor_address)

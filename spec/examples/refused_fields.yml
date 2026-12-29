@@ -28,7 +28,7 @@ epc.sct.03 cfonb.sct.03 gb.sct.03 nl.sct.03:
   message: >-
     initiation_source_name initiation_source_provider
   account: >-
-    agent_lei initiating_party_lei
+    agent_lei clearing_id initiating_party_lei
   transaction: >-
     agent_lei uetr charge_bearer currency service_level clearing_id debtor_agent_instruction
     instruction_for_debtor_agent_code credit_transfer_mandate_id credit_transfer_mandate_date_of_signature
@@ -36,10 +36,14 @@ epc.sct.03 cfonb.sct.03 gb.sct.03 nl.sct.03:
 epc.sct.09 cfonb.sct.09 gb.sct.09 nl.sct.09:
   message: >-
     initiation_source_name initiation_source_provider
+  account: >-
+    clearing_id
   transaction: >-
     charge_bearer currency service_level clearing_id instruction_for_debtor_agent_code credit_transfer_mandate_id
     credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency
 epc.sct.13 cfonb.sct.13 dk.sct.13.gbic5 gb.sct.13 at.sct.13 nl.sct.13:
+  account: >-
+    clearing_id
   transaction: >-
     charge_bearer currency service_level clearing_id
 dk.sct.03.gbic3:
@@ -129,12 +133,14 @@ epc.sdd.02 cfonb.sdd.02 sps.sdd.02 gb.sdd.02 nl.sdd.02:
   message: >-
     initiation_source_name initiation_source_provider
   account: >-
-    agent_lei initiating_party_lei
+    agent_lei clearing_id initiating_party_lei
   transaction: >-
     agent_lei instruction_priority uetr charge_bearer currency
 epc.sdd.08 epc.sdd.12 cfonb.sdd.08 cfonb.sdd.12 dk.sdd.12.gbic5 sps.sdd.08 sps.sdd.12 gb.sdd.08 gb.sdd.12 at.sdd.12 nl.sdd.08 nl.sdd.12:
   message: >-
     initiation_source_name initiation_source_provider
+  account: >-
+    clearing_id
   transaction: >-
     instruction_priority charge_bearer currency
 dk.sdd.08.gbic5:

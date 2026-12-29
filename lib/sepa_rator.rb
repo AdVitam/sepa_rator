@@ -20,8 +20,6 @@ require 'sepa_rator/concerns/schema_validation'
 require 'sepa_rator/concerns/xml_builder'
 require 'sepa_rator/concerns/regulatory_reporting_validator'
 require 'sepa_rator/account/address'
-require 'sepa_rator/account/debtor_address'
-require 'sepa_rator/account/creditor_address'
 require 'sepa_rator/account/contact_details'
 require 'sepa_rator/account'
 require 'sepa_rator/account/debtor_account'
@@ -63,7 +61,7 @@ require 'sepa_rator/message/credit_transfer'
 require 'sepa_rator/rules'
 
 # Profiles — loaded last, after message/transaction classes, stages and rules.
-# EPC / CFONB / DK compose from ISO, so ISO must load first.
+# EPC, SPS and GB compose from ISO; CFONB, DK, AT and NL from EPC.
 require 'sepa_rator/profiles/iso'
 require 'sepa_rator/profiles/epc'
 require 'sepa_rator/profiles/cfonb'

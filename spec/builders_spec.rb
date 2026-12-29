@@ -82,6 +82,14 @@ RSpec.describe SEPA::Builders do
       expect(dd_xml(SEPA::Profiles::ISO::SDD_08, {}, clearing_id: '99001')).to have_xml('//CdtrAgt/FinInstnId/ClrSysMmbId/MmbId', '99001')
     end
 
+    it 'writes NOTPROVIDED next to the LEI of a bank without BIC, as the EPC requires' do
+      lei = { bic: nil, agent_lei: SEPA::TestData::LEI }
+
+      expect(children(ct_xml(SEPA::Profiles::EPC::SCT_09, {}, lei), '//DbtrAgt/FinInstnId')).to eq %w[LEI Othr]
+      expect(children(dd_xml(SEPA::Profiles::EPC::SDD_08, {}, lei), '//CdtrAgt/FinInstnId')).to eq %w[LEI Othr]
+      expect(children(dd_xml(SEPA::Profiles::EPC::SDD_08, lei), '//DbtrAgt/FinInstnId')).to eq %w[LEI Othr]
+    end
+
     [SEPA::Profiles::SPS::SCT_03, SEPA::Profiles::SPS::SCT_09, SEPA::Profiles::SPS::SCT_13].each do |profile|
       it "derives the debtor clearing id from a Swiss IBAN in #{profile.id}" do
         xml = ct_xml(profile, {}, bic: nil, iban: swiss_iban)
@@ -149,7 +157,7 @@ RSpec.describe SEPA::Builders do
     end
 
     it 'writes or rejects the address and contact of the original creditor' do
-      original = SEPA::CreditorAccount.new(name: 'Former', address: SEPA::CreditorAddress.new(country_code: 'DE', town_name: 'Berlin'),
+      original = SEPA::CreditorAccount.new(name: 'Former', address: SEPA::Address.new(country_code: 'DE', town_name: 'Berlin'),
                                            creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER,
                                            contact_details: SEPA::ContactDetails.new(name: 'Contact'))
 
@@ -158,10 +166,36 @@ RSpec.describe SEPA::Builders do
     end
   end
 
-  it 'writes every contact detail in schema order' do
-    contact = SEPA::ContactDetails.new(name: 'Contact', email_address: 'a@example.com', preferred_method: 'MAIL',
-                                       other_contacts: [{ channel_type: 'CHAT', id: 'handle' }])
+  # The tags are spelled out: reading them from XmlBuilder would hide two swapped ones.
+  describe 'tags' do
+    def tags(xml, xpath) = Nokogiri::XML(xml).remove_namespaces!.at_xpath(xpath).element_children.map { |node| [node.name, node.text.gsub(/\s+/, ' ').strip] }
 
-    expect(children(ct_xml(SEPA::Profiles::ISO::SCT_13, {}, contact_details: contact), '//Dbtr/CtctDtls')).to eq %w[Nm EmailAdr Othr PrefrdMtd]
+    it 'writes every address field under its own tag' do
+      address = SEPA::Address.new(
+        care_of: 'Care', department: 'Department', sub_department: 'Sub', street_name: 'Street', building_number: '1', building_name: 'Building',
+        floor: '2', unit_number: '3', post_box: '4', room: '5', post_code: '6', town_name: 'Town', town_location_name: 'Location',
+        district_name: 'District', country_sub_division: 'Division', country_code: 'DE', address_line1: 'Line 1', address_line2: 'Line 2'
+      )
+
+      expect(tags(ct_xml(SEPA::Profiles::ISO::SCT_13, {}, address: address), '//Dbtr/PstlAdr')).to eq(
+        [%w[CareOf Care], %w[Dept Department], %w[SubDept Sub], %w[StrtNm Street], %w[BldgNb 1], %w[BldgNm Building], %w[Flr 2], %w[UnitNb 3],
+         %w[PstBx 4], %w[Room 5], %w[PstCd 6], %w[TwnNm Town], %w[TwnLctnNm Location], %w[DstrctNm District], %w[CtrySubDvsn Division],
+         %w[Ctry DE], ['AdrLine', 'Line 1'], ['AdrLine', 'Line 2']]
+      )
+    end
+
+    it 'writes every contact detail under its own tag' do
+      contact = SEPA::ContactDetails.new(
+        name_prefix: 'DOCT', name: 'Contact', phone_number: '+49-1', mobile_number: '+49-2', fax_number: '+49-3', url_address: 'https://example.com',
+        email_address: 'a@example.com', email_purpose: 'Purpose', job_title: 'Job', responsibility: 'Responsibility', department: 'Department',
+        other_contacts: [{ channel_type: 'CHAT', id: 'handle' }], preferred_method: 'MAIL'
+      )
+
+      expect(tags(ct_xml(SEPA::Profiles::ISO::SCT_13, {}, contact_details: contact), '//Dbtr/CtctDtls')).to eq(
+        [%w[NmPrfx DOCT], %w[Nm Contact], %w[PhneNb +49-1], %w[MobNb +49-2], %w[FaxNb +49-3], %w[URLAdr https://example.com],
+         %w[EmailAdr a@example.com], %w[EmailPurp Purpose], %w[JobTitl Job], %w[Rspnsblty Responsibility], %w[Dept Department],
+         ['Othr', 'CHAT handle'], %w[PrefrdMtd MAIL]]
+      )
+    end
   end
 end

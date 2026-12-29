@@ -149,7 +149,7 @@ RSpec.describe 'Public API: country / version / profile' do
       sct = SEPA::CreditTransfer.new(country: :fr, version: :v09, **account_attrs)
       sct.add_transaction(credit_transfer_transaction(
                             iban: 'IT60X0542811101000000123456',
-                            creditor_address: SEPA::CreditorAddress.new(
+                            creditor_address: SEPA::Address.new(
                               country_code: 'IT', street_name: 'Via Roma',
                               town_name: 'Milano', post_code: '20121'
                             )

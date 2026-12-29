@@ -20,11 +20,10 @@ RSpec.describe SEPA::Profiles::AT do
     def children_of(xml, xpath) = xml_doc(xml).at_xpath(xpath).element_children.map(&:name)
 
     def psa_address(profile)
-      klass = profile.family == :credit_transfer ? SEPA::CreditorAddress : SEPA::DebtorAddress
       if profile.iso_schema.end_with?('08', '09')
-        klass.new(country_code: 'AT', street_name: 'Hauptstrasse', building_number: '1', post_code: '1010', town_name: 'Wien')
+        SEPA::Address.new(country_code: 'AT', street_name: 'Hauptstrasse', building_number: '1', post_code: '1010', town_name: 'Wien')
       else
-        klass.new(country_code: 'AT', address_line1: 'Hauptstrasse 1', address_line2: '1010 Wien')
+        SEPA::Address.new(country_code: 'AT', address_line1: 'Hauptstrasse 1', address_line2: '1010 Wien')
       end
     end
 
@@ -100,8 +99,8 @@ RSpec.describe SEPA::Profiles::AT do
     end
 
     it 'rejects an agent LEI and an account address on v08/v09' do
-      address = SEPA::CreditorAddress.new(country_code: 'AT', street_name: 'Hauptstrasse', building_number: '1',
-                                          post_code: '1010', town_name: 'Wien')
+      address = SEPA::Address.new(country_code: 'AT', street_name: 'Hauptstrasse', building_number: '1',
+                                  post_code: '1010', town_name: 'Wien')
       expect { psa_message(described_class::SDD_08, agent_lei: SEPA::TestData::LEI).to_xml }
         .to raise_error(SEPA::SchemaValidationError, /LEI/)
       expect { psa_message(described_class::SDD_08, address: address).to_xml }
@@ -138,7 +137,7 @@ RSpec.describe SEPA::Profiles::AT do
     it 'accepts a BIC and an agent LEI together' do
       sct = credit_transfer_message(profile: described_class::SCT_13, agent_lei: SEPA::TestData::LEI)
       sct.add_transaction(credit_transfer_transaction(
-                            creditor_address: SEPA::CreditorAddress.new(country_code: 'AT', town_name: 'Wien')
+                            creditor_address: SEPA::Address.new(country_code: 'AT', town_name: 'Wien')
                           ))
 
       expect(sct.to_xml).to validate_against('iso/pain.001.001.13.xsd')

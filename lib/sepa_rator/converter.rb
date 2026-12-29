@@ -29,7 +29,7 @@ module SEPA
       self.converted_attributes = converted_attributes.merge(attributes.to_h { |attribute| [attribute, kind] }).freeze
       attributes.each do |attribute|
         define_method(:"#{attribute}=") do |value|
-          Converter.refuse_collection(attribute, value) unless kind == :nested
+          Converter.refuse_opaque(attribute, value) unless kind == :nested
           instance_variable_set(:"@#{attribute}", Converter.public_send(kind, value))
         end
       end
@@ -45,8 +45,12 @@ module SEPA
 
       def number(value) = value.is_a?(Numeric) ? value : text(value)
 
-      def refuse_collection(attribute, value)
-        raise SEPA::ValidationError, "#{attribute} must be a single value, got #{value.class}" if value.is_a?(Array) || value.is_a?(Hash)
+      # A collection, or an object without a text of its own, would be written in its Ruby form.
+      def refuse_opaque(attribute, value)
+        return if value.nil? || value.is_a?(String)
+        return unless value.is_a?(Enumerable) || value.to_s.start_with?('#<')
+
+        raise SEPA::ValidationError, "#{attribute} must be a single value, got #{value.class}"
       end
 
       def decimal(value)
@@ -67,21 +71,18 @@ module SEPA
       end
 
       def nested(value)
-        copy(value) do |entry, key|
-          converted = public_send(NESTED_KINDS.fetch(key, :text), entry)
-          converted.is_a?(String) ? converted.freeze : converted
-        end
+        copy(value) { |entry, key| public_send(NESTED_KINDS.fetch(key, :text), entry) }
       end
 
       def nested_charset(value, charset)
-        copy(value) { |entry, key| NESTED_KINDS.fetch(key, :text) == :text ? charset.text(entry).freeze : entry }
+        copy(value) { |entry, key| NESTED_KINDS.fetch(key, :text) == :text ? charset.text(entry) : entry }
       end
 
       private
 
       # Frozen copy of nested arrays and hashes, without their blank texts nor their empty entries.
       def copy(value, key = nil, &)
-        refuse_collection(key, value) if NESTED_KINDS.key?(key)
+        refuse_opaque(key || 'an entry', value) if NESTED_KINDS.key?(key) || !(value.is_a?(Array) || value.is_a?(Hash))
 
         result = case value
                  when Array then value.filter_map { |entry| copy(entry, key, &) }

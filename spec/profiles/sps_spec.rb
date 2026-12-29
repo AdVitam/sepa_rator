@@ -192,7 +192,7 @@ RSpec.describe SEPA::Profiles::SPS do
   end
 
   it 'rejects an address without a country code' do
-    address = SEPA::CreditorAddress.new(street_name: 'Musterstrasse', post_code: '1234', town_name: 'Musterstadt')
+    address = SEPA::Address.new(street_name: 'Musterstrasse', post_code: '1234', town_name: 'Musterstadt')
 
     expect { transfer({ **domestic, creditor_address: address }) }.to raise_error(SEPA::ValidationError, /[Cc]ountry code/)
     expect { transfer(domestic, { address: address }).to_xml }.to raise_error(SEPA::ValidationError, /[Cc]ountry code/)

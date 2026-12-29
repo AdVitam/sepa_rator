@@ -63,12 +63,13 @@ module SEPA
       end
     end
 
+    # EPC: a LEI does not stand for the BIC or `NOTPROVIDED`.
     def build_financial_institution(builder, profile, bic:, lei:, clearing_id: nil)
       builder.FinInstnId do
         builder.__send__(profile.features.bic_tag, bic) if bic
         build_clearing_member(builder, clearing_id, profile.features.clearing_system) if clearing_id
         builder.LEI(lei) if lei
-        builder.Othr { builder.Id('NOTPROVIDED') } unless bic || clearing_id || lei
+        builder.Othr { builder.Id('NOTPROVIDED') } unless bic || clearing_id
       end
     end
 

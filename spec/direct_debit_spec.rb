@@ -101,8 +101,8 @@ RSpec.describe SEPA::DirectDebit do
 
     context 'with debtor address using AdrLine (IBAN-only)' do
       let(:setup) do
-        sda = SEPA::DebtorAddress.new(country_code: 'CH', address_line1: 'Mustergasse 123',
-                                      address_line2: '1234 Musterstadt')
+        sda = SEPA::Address.new(country_code: 'CH', address_line1: 'Mustergasse 123',
+                                address_line2: '1234 Musterstadt')
         ->(sdd) { sdd.add_transaction(direct_debit_transaction_alt(debtor_address: sda)) }
       end
 
@@ -116,8 +116,8 @@ RSpec.describe SEPA::DirectDebit do
 
     context 'with debtor address using structured fields' do
       let(:setup) do
-        sda = SEPA::DebtorAddress.new(country_code: 'CH', street_name: 'Mustergasse', building_number: '123',
-                                      post_code: '1234', town_name: 'Musterstadt')
+        sda = SEPA::Address.new(country_code: 'CH', street_name: 'Mustergasse', building_number: '123',
+                                post_code: '1234', town_name: 'Musterstadt')
         ->(sdd) { sdd.add_transaction(direct_debit_transaction_alt(debtor_address: sda)) }
       end
 
@@ -482,6 +482,35 @@ RSpec.describe SEPA::DirectDebit do
           expect(sdd.batches.size).to eq(2)
         end
 
+        describe 'the message account' do
+          let(:details) { { address: SEPA::Address.new(country_code: 'DE', town_name: 'Berlin'), contact_details: SEPA::ContactDetails.new(name: 'Contact') } }
+          let(:other) { { name: 'Other', iban: 'NL08RABO0135742099', creditor_identifier: 'NL53ZZZ091734220000' } }
+
+          def debit(account, *creditor_accounts, profile: SEPA::Profiles::EPC::SDD_08)
+            build_dd(profile, account) do |sdd|
+              creditor_accounts.each { |creditor| sdd.add_transaction(direct_debit_transaction(creditor_account: creditor && SEPA::CreditorAccount.new(creditor))) }
+            end
+          end
+
+          it 'refuses content no payment block writes' do
+            expect(debit({ address: details[:address] }, other).tap(&:valid?).errors[:base])
+              .to eq(['account.address would be lost: every transaction has its own creditor_account'])
+            expect { debit({ agent_lei: SEPA::TestData::LEI }, other).to_xml }.to raise_error(SEPA::ValidationError, /account\.agent_lei would be lost/)
+          end
+
+          it 'accepts content written by a block or by the group header' do
+            expect(debit(details, other, nil)).to be_valid
+            expect(debit(details, { **other, address: details[:address].dup })).to be_valid
+            expect(debit({ contact_details: details[:contact_details] }, other).to_xml).to have_xml('//InitgPty/CtctDtls/Nm', 'Contact')
+          end
+
+          it 'refuses contact details where InitgPty has no room for them' do
+            sdd = debit({ contact_details: details[:contact_details] }, other, profile: SEPA::Profiles::AT::SDD_08)
+
+            expect { sdd.to_xml }.to raise_error(SEPA::ValidationError, /account\.contact_details would be lost/)
+          end
+        end
+
         it 'rejects a per-transaction creditor_account override that sets an initiating party' do
           sdd = build_dd(sdd_02)
           override = SEPA::CreditorAccount.new(
@@ -723,7 +752,7 @@ RSpec.describe SEPA::DirectDebit do
     let(:setup) do
       lambda do |sdd|
         sdd.add_transaction(direct_debit_transaction(
-                              debtor_address: SEPA::DebtorAddress.new(
+                              debtor_address: SEPA::Address.new(
                                 country_code: 'DE', street_name: 'Hauptstrasse', building_name: 'Tower A',
                                 floor: '3', post_code: '10115', town_name: 'Berlin'
                               )
@@ -745,7 +774,7 @@ RSpec.describe SEPA::DirectDebit do
     let(:setup) do
       lambda do |sdd|
         sdd.add_transaction(direct_debit_transaction(
-                              debtor_address: SEPA::DebtorAddress.new(
+                              debtor_address: SEPA::Address.new(
                                 country_code: 'DE', street_name: 'Hauptstrasse',
                                 care_of: 'c/o Max Mustermann', unit_number: '4B',
                                 post_code: '10115', town_name: 'Berlin'

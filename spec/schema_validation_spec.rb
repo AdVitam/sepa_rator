@@ -47,6 +47,25 @@ RSpec.describe SEPA::SchemaValidation do
       expect { sdd.to_xml }.to raise_error(SEPA::SchemaValidationError, /transaction BAD: /) { |error| expect(error.transaction_references).to eq(['BAD']) }
     end
 
+    it 'names every transaction of the payment block at fault' do
+      sct = build_ct(SEPA::Profiles::EPC::SCT_03) do |message|
+        message.message_identification = 'MSG'
+        message.add_transaction(credit_transfer_transaction(reference: 'GOOD'))
+        %w[BAD-1 BAD-2].each { |reference| message.add_transaction(credit_transfer_transaction(reference: reference, debtor_agent_instruction: 'x')) }
+      end
+
+      expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError, %r{payment block MSG/2: .*Element 'InstrForDbtrAgt'}) { |error|
+        expect(error.transaction_references).to eq(%w[BAD-1 BAD-2])
+      }
+    end
+
+    it 'names no transaction for an error in the group header' do
+      sct = build_ct(SEPA::Profiles::EPC::SCT_09) { |message| message.add_transaction(credit_transfer_transaction) }
+      sct.initiation_source_name = 'Software'
+
+      expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError) { |error| expect(error.transaction_references).to be_empty }
+    end
+
     it 'redacts a long value of a built-in type, reported right after its element' do
       sct = credit_transfer_message(profile: SEPA::Profiles::ISO::SCT_09)
       sct.add_transaction(credit_transfer_transaction)

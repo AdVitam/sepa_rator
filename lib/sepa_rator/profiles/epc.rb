@@ -3,7 +3,7 @@
 module SEPA
   module Profiles
     # EPC (European Payments Council) SEPA profiles: ISO XSDs plus the EPC
-    # rulebook. National SEPA layers compose from EPC, not from ISO.
+    # rulebook. CFONB, DK, AT and NL compose from EPC.
     module EPC
       SCT = { features: { charset: Charset::EPC }, validators: Rules::SEPA_TRANSFER }.freeze
       SDD = { features: { charset: Charset::EPC }, validators: Rules::SEPA_COLLECTION }.freeze
