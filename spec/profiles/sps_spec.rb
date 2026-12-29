@@ -121,6 +121,12 @@ RSpec.describe SEPA::Profiles::SPS do
       end
     end
 
+    it 'has at most 25 characters' do
+      expect(transfer({ **payment, structured_remittance_information: 'RF48111111111111111111111' }).to_xml).to have_xml('//CdtrRefInf/Ref', 'RF48111111111111111111111')
+      expect { transfer({ **payment, structured_remittance_information: 'RF291111111111111111111111' }) }
+        .to raise_error(SEPA::ValidationError, /not a valid creditor reference/)
+    end
+
     it 'is checked abroad when issued by ISO only' do
       attributes = { **payment, iban: SEPA::TestData::CT_TX_IBAN, bic: SEPA::TestData::CT_TX_BIC, structured_remittance_information: 'FOO1' }
 

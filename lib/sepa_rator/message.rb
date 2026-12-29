@@ -21,7 +21,7 @@ module SEPA
     validates_length_of :initiation_source_name, within: 1..140, allow_nil: true
     validates_length_of :initiation_source_provider, within: 1..35, allow_nil: true
     validates_presence_of :initiation_source_name, if: :initiation_source_provider
-    validates :account, nested_model: Account
+    validates_with NestedModelValidator, attributes: :account, with: Account
     validate :validate_profile_rules
 
     class_attribute :account_class, :transaction_class, instance_writer: false
@@ -48,6 +48,9 @@ module SEPA
       @account = account_class.new(account_options)
       admit_account
     end
+
+    # A copy would share the payments and could send them twice.
+    def initialize_copy(_original) = raise(TypeError, "can't copy a #{self.class}")
 
     def initiation_source_name=(value)
       @initiation_source_name = source_text(:initiation_source_name, value)

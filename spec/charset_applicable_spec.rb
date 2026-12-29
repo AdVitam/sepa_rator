@@ -194,7 +194,7 @@ RSpec.describe SEPA::CharsetApplicable do
     %i[debtor_address debtor_contact_details creditor_account original_creditor_account].each do |field|
       expect { message.add_transaction(direct_debit_transaction(field => { name: 'x' })) }.to raise_error(SEPA::ValidationError, /must be a/)
     end
-    expect(direct_debit_message(address: { town_name: 'Berlin' })).not_to be_valid
+    %i[address contact_details].each { |field| expect(direct_debit_message(field => { name: 'x' })).not_to be_valid, field.to_s }
   end
 
   it 'applies the character set to the texts of nested values, not to their codes' do
@@ -202,14 +202,14 @@ RSpec.describe SEPA::CharsetApplicable do
       additional_remittance_information: ['Café'],
       instructions_for_creditor_agent: [{ code: 'CHQB', instruction_info: 'Chèque' }],
       regulatory_reportings: [{ indicator: 'CRED', authority: { name: 'Autorité', country: 'FR' },
-                                details: [{ type_proprietary: 'Déclaré', code: 'É', information: %w[Détail] }] }]
+                                details: [{ type_proprietary: 'Déclaré', code: 'É', information: %w[Détail] }, { type: 'Impôt' }] }]
     ).apply_charset(SEPA::Charset::EPC)
 
     expect(transaction.additional_remittance_information).to eq(['Cafe'])
     expect(transaction.instructions_for_creditor_agent).to eq([{ code: 'CHQB', instruction_info: 'Cheque' }])
     expect(transaction.regulatory_reportings).to eq(
       [{ indicator: 'CRED', authority: { name: 'Autorite', country: 'FR' },
-         details: [{ type_proprietary: 'Declare', code: 'É', information: %w[Detail] }] }]
+         details: [{ type_proprietary: 'Declare', code: 'É', information: %w[Detail] }, { type: 'Impot' }] }]
     )
   end
 end

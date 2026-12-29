@@ -84,7 +84,7 @@ RSpec.describe SEPA::CreditTransfer do
           m.add_transaction(credit_transfer_transaction(reference: 'BAD', uetr: '550e8400-e29b-41d4-a716-446655440000'))
         end
 
-        expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError, /transaction BAD: .*UETR/) { |error|
+        expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError, /transaction BAD \(number 2\): .*UETR/) { |error|
           expect(error.transaction_references).to eq(%w[BAD])
         }
       end

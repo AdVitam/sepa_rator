@@ -20,8 +20,8 @@ module SEPA
     validates_with LEIValidator, field_name: :agent_lei, message: 'is invalid'
     validates_with LEIValidator, field_name: :initiating_party_lei, message: 'is invalid'
     validates_with BICValidator, field_name: :initiating_party_bic, message: 'is invalid'
-    validates :address, nested_model: Address
-    validates :contact_details, nested_model: ContactDetails
+    validates_with NestedModelValidator, attributes: :address, with: Address
+    validates_with NestedModelValidator, attributes: :contact_details, with: ContactDetails
 
     # @param _builder [Nokogiri::XML::Builder]
     # @param _profile [SEPA::Profile]

@@ -17,7 +17,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Hybrid addresses: town and country with up to two address lines
 - SEPA countries `AL`, `GG`, `GI`, `IM`, `JE`, `MD`, `ME`, `MK` and `RS`
 - Dates can be a `Date`, `Time`, `DateTime` or `YYYY-MM-DD` string
-- `SEPA::SchemaValidationError#transaction_references` names the transactions at fault, or those of the payment block at fault
+- `SEPA::SchemaValidationError#transaction_references` names the transactions at fault, or those of the payment block at fault, and its message gives the number of the transaction
 - CI: Ruby 4.1, Rails 7.2 and RuboCop
 
 ### Changed
@@ -48,7 +48,10 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: credit transfers refuse the `agent_lei` of the creditor's bank without its `bic`, except in ISO and SPS profiles
 - **BREAKING**: direct debits refuse an `address` or `agent_lei` of the message account that no payment block writes
 - **BREAKING**: SPS direct debits follow the EPC guide: its character set, and addresses made of address lines only are accepted
-- **BREAKING**: direct debits write the creditor identifier in `InitgPty` only without an `initiating_party_*` (EPC guide), and never in CFONB profiles (CFONB guide)
+- **BREAKING**: direct debits write the creditor identifier in `InitgPty` only without an `initiating_party_*` (EPC guide), and never in CFONB profiles (CFONB guide), as in the AT PSA profiles already
+- **BREAKING**: a lowercase `structured_remittance_reference_type` is refused
+- **BREAKING**: a message can no longer be copied with `dup` or `clone`, both would have sent the same payments
+- **BREAKING**: `NestedModelValidator` is now `SEPA::NestedModelValidator`
 - `valid?` on a message also checks the rules of the profile
 - The 999,999,999.99 limit applies to SEPA payments only
 - XML generation is faster, and its cost is linear in the number of payment blocks
@@ -73,7 +76,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Umlauts in decomposed Unicode are kept where the profile allows them
 - Binary strings are read as UTF-8, invalid bytes become `.` instead of being removed
 - A `Hash` or an object of the wrong class given as an address, contact or account raises `SEPA::ValidationError` instead of `NoMethodError`
-- Payments in different currencies no longer share a payment block
+- **BREAKING**: payments in different currencies no longer share a payment block
 - A transaction to which a custom validator adds an error is refused instead of being paid
 - `batch_id` finds a reference the character set changed
 - Identical `creditor_account` objects share one payment block

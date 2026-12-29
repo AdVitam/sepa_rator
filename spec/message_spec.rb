@@ -67,6 +67,12 @@ RSpec.describe SEPA::Message do
     end
   end
 
+  describe 'copy' do
+    it 'is refused, for the payments not to be sent twice' do
+      %i[dup clone].each { |copy| expect { DummyMessage.new(profile: DUMMY_PROFILE).public_send(copy) }.to raise_error(TypeError, "can't copy a DummyMessage") }
+    end
+  end
+
   describe 'validation' do
     subject { DummyMessage.new(profile: DUMMY_PROFILE) }
 

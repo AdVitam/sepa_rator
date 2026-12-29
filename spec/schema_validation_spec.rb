@@ -40,11 +40,15 @@ RSpec.describe SEPA::SchemaValidation do
 
     it 'names the direct debit at fault' do
       sdd = build_dd(SEPA::Profiles::ISO::SDD_02) do |message|
+        message.add_transaction(direct_debit_transaction(reference: 'OTHER', requested_date: Date.current + 9))
         message.add_transaction(direct_debit_transaction(reference: 'GOOD'))
         message.add_transaction(direct_debit_transaction(reference: 'BAD', agent_lei: SEPA::TestData::LEI))
       end
 
-      expect { sdd.to_xml }.to raise_error(SEPA::SchemaValidationError, /transaction BAD: /) { |error| expect(error.transaction_references).to eq(['BAD']) }
+      expect { sdd.to_xml }.to raise_error(SEPA::SchemaValidationError, /transaction BAD \(number 3\): /) { |error|
+        expect(error.transaction_references).to eq(['BAD'])
+        expect(sdd.transactions[2].reference).to eq('BAD')
+      }
     end
 
     it 'names every transaction of the payment block at fault' do

@@ -47,7 +47,7 @@ RSpec.describe SEPA::Converter do
     end
 
     it 'never rewrites a code: refused by the validation, except for the spaces around it' do
-      ["MND\n001", "MND\x001", "MND\xE9", "MND\xE9".b, "MND\uFFFD"].each do |value|
+      ["MND\n001", "MND\x001", "MND\x7F1", "MND\xE9", "MND\xE9".b, "MND\uFFFD"].each do |value|
         expect(model.new.tap { |instance| instance.country = value }.country).to eq(''), value.inspect
       end
       [" MND-1\n", 'MND-1'.b, 'MND-1'.encode('UTF-16LE')].each do |value|

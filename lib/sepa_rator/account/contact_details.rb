@@ -17,7 +17,7 @@ module SEPA
     # Array<Hash{channel_type:, id:}>
     convert :other_contacts, to: :nested
 
-    # Limits of the most permissive schema (Contact13); the XSD enforces the stricter ones.
+    # Limits of the most permissive schema; the XSD enforces the stricter ones.
     validates_inclusion_of :name_prefix, in: NAME_PREFIXES, allow_nil: true
     validates_inclusion_of :preferred_method, in: PREFERRED_METHODS, allow_nil: true
     validates_length_of :phone_number, :mobile_number, :fax_number, maximum: 30

@@ -9,6 +9,8 @@ module SEPA
     # effect immediately.
     SCHEMA_CACHE = {} # rubocop:disable Style/MutableConstant -- intentional cache
     SCHEMA_CACHE_MUTEX = Mutex.new
+    TRANSACTION = "local-name()='CdtTrfTxInf' or local-name()='DrctDbtTxInf'"
+    private_constant :TRANSACTION
 
     class << self
       def schema_roots
@@ -32,7 +34,8 @@ module SEPA
       return if validation_errors.empty?
 
       located = validation_errors.map { |error| [faulty_element(document, error), sanitize_schema_error(error.message)] }
-      details = located.map { |element, message| [element_label(element), message].compact.join(': ') }
+      numbers = document.xpath("//*[#{TRANSACTION}]").each.with_index(1).to_h
+      details = located.map { |element, message| [element_label(element, numbers), message].compact.join(': ') }
       raise SEPA::SchemaValidationError.new(
         "Incompatible with profile #{profile.id}: #{details.join(', ')}",
         validation_errors.map(&:message),
@@ -43,14 +46,14 @@ module SEPA
     # The transaction, else the payment block. Error paths are positional: `/*/*/*[2]/*[149]/…`.
     def faulty_element(document, error)
       node = error.path && document.at_xpath(error.path)
-      node&.at_xpath("ancestor-or-self::*[local-name()='CdtTrfTxInf' or local-name()='DrctDbtTxInf' or local-name()='PmtInf'][1]")
+      node&.at_xpath("ancestor-or-self::*[#{TRANSACTION} or local-name()='PmtInf'][1]")
     end
 
-    def element_label(element)
+    def element_label(element, numbers)
       return unless element
       return "payment block #{element.at_css('PmtInfId')&.text}" if element.name == 'PmtInf'
 
-      "transaction #{element.at_css('PmtId > EndToEndId')&.text}"
+      "transaction #{element.at_css('PmtId > EndToEndId')&.text} (number #{numbers[element]})"
     end
 
     # Values can carry personal data (IBAN, names); element names cannot, and

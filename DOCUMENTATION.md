@@ -58,7 +58,7 @@ Your own account: the debtor of a credit transfer, the creditor of a direct debi
 |---|---|
 | `name` | **Required**, max 70 characters |
 | `iban` | **Required**, uppercase, no space |
-| `creditor_identifier` | **Required** for a direct debit. It also identifies the sender of the file (`InitgPty`) without an `initiating_party_*`, except with `:fr` |
+| `creditor_identifier` | **Required** for a direct debit. It also identifies the sender of the file (`InitgPty`) without an `initiating_party_*`, except with `:fr` and with `:at` in `:v02`/`:v08` |
 | `bic` | 8 or 11 characters. Optional except in the old `pain.001.002.03` and `pain.008.002.02` |
 | `clearing_id` | National bank code instead of a BIC: [Swiss](#switzerland) credit transfers and ISO profiles only |
 | `agent_lei` | LEI of your bank |
@@ -129,7 +129,7 @@ See also [Instructions for the banks](#instructions-for-the-banks) and [Regulato
 | `mandate_date_of_signature` | **Required**, not in the future |
 | `local_instrument` | `CORE` (default) or `B2B`, the same for the whole message |
 | `sequence_type` | `OOFF` (default), `FRST`, `RCUR` or `FNAL` |
-| `creditor_account` | `SEPA::CreditorAccount` to use instead of the message account. When every transaction has one, the message account only names the sender: its `address`, `agent_lei` and `clearing_id` are refused, and in AT its `contact_details` |
+| `creditor_account` | `SEPA::CreditorAccount` to use instead of the message account. When every transaction has one, the message account only names the sender: its `iban` and `bic` are not written, its `address`, `agent_lei` and `clearing_id` are refused, and in AT its `contact_details` |
 | `debtor_address`, `debtor_contact_details` | `SEPA::Address`, `SEPA::ContactDetails` |
 
 ```ruby
@@ -332,7 +332,7 @@ SEPA::ContactDetails.new(
 | `details[].date` | Same types as the other [dates](#transactions) |
 | `details[].country` | 2-letter code |
 | `details[].code` | Max 10 characters |
-| `details[].amount` | `{ value:, currency: }`, up to 5 decimals |
+| `details[].amount` | `{ value:, currency: }`, up to 5 decimals: a `Float` is rounded to them, a `BigDecimal` with more is refused |
 | `details[].information` | Array of texts, max 35 characters each |
 
 ```ruby
@@ -375,6 +375,7 @@ A field the schema does not have raises `SEPA::SchemaValidationError`. National 
 | `debtor_agent_instruction` | `:v09` | DK |
 | `instruction_for_debtor_agent`, `instructions_for_creditor_agent`, `regulatory_reportings` | All | DK, AT |
 | `additional_remittance_information`, reference types other than `SCOR` | All | DK, AT |
+| `category_purpose` and `purpose_code` outside the lists of the Austrian schemas, such as `category_purpose: 'INST'` | All | AT |
 | `clearing_id` | All | All, except ISO and SPS credit transfers |
 | Contact details | All | DK, AT, SPS credit transfers in `:v09` |
 | `address` of the account | All | AT in `:v09`/`:v08`; AT and DK in `:v03`/`:v02` take the unstructured form only |
@@ -413,9 +414,10 @@ end
 XSD: only `to_xml` does.
 
 A schema error names the transactions at fault: all those of the payment block when the field belongs to the block, such
-as `debtor_agent_instruction`, and none when it belongs to the header of the file. Its `message` hides values of 20
-characters or more, except these references, and `validation_errors` hides nothing. Both can hold personal data, such as
-a short name: think twice before you log them.
+as `debtor_agent_instruction`, and none when it belongs to the header of the file. Its `message` also gives the number of
+the transaction, useful without a `reference`: number 3 is `sct.transactions[2]`. It hides values of 20 characters or
+more, except these references, and `validation_errors` hides nothing. Both can hold personal data, such as a short name:
+think twice before you log them.
 
 ```ruby
 sct.add_transaction(
@@ -506,10 +508,13 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `\|` is refused in `message_identification`, `creation_date_time` must be a full ISO 8601 date and time | Pass a `Time` |
 | `initiation_source_provider` alone is refused | Set `initiation_source_name` too |
 | `same_mandate_new_debtor_agent` only takes `true`, `false` or `nil` | Convert `'1'` or `'true'` yourself |
+| A lowercase `structured_remittance_reference_type`, such as `scor`, which `:v13` and `:v12` let through, is refused | Pass `SCOR` |
+| Payments in different currencies get one payment block each | Nothing, unless you count the blocks |
+| A message cannot be copied with `dup` or `clone`: both would have sent the same payments | Build another message |
 | Unknown characters become `.` instead of being removed | Clean them up before, if you mind |
 | A text the character set empties, such as `«»`, or whose letters and digits are all unknown, such as `王小明`, is refused | Pass `nil` or a real text |
 | `:ch` direct debits use the EPC characters: `Müller` becomes `Muller` | Nothing |
-| In a direct debit, `InitgPty` holds the creditor identifier only without an `initiating_party_*`, and never with `:fr` | Nothing, `CdtrSchmeId` always holds it |
+| In a direct debit, `InitgPty` holds the creditor identifier only without an `initiating_party_*`, and never with `:fr`, nor with `:at` in `:v02`/`:v08` | Nothing, `CdtrSchmeId` always holds it |
 | A boolean, a collection or an object given as a text, a number or a date is refused in `new` and in the setters | Pass a `String`, or `nil` instead of `false` |
 | `agent_lei` of the creditor's bank without its `bic` is refused in credit transfers, except in the ISO and SPS profiles | Set the `bic`, or drop the LEI |
 | `SEPA::DebtorAddress` and `SEPA::CreditorAddress`, which added nothing, are gone | Use `SEPA::Address` |
