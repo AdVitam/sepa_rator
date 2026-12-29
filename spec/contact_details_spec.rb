@@ -197,8 +197,8 @@ RSpec.describe SEPA::ContactDetails do
       expect(cd.errors[:other_contacts].first).to include('id exceeds 128 characters')
     end
 
-    it 'drops the blank values' do
-      cd = SEPA::ContactDetails.new(other_contacts: [{ channel_type: 'SKPE', id: ' ' }, { channel_type: '', id: nil }])
+    it 'drops the blank ids and the empty entries' do
+      cd = SEPA::ContactDetails.new(other_contacts: [{ channel_type: 'SKPE', id: ' ' }, { channel_type: nil, id: '' }])
       expect(cd).to be_valid
       expect(cd.other_contacts).to eq([{ channel_type: 'SKPE' }])
     end

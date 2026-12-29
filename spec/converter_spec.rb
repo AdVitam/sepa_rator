@@ -147,7 +147,7 @@ RSpec.describe SEPA::Converter do
         details: [{}, { date: '2025-01-05', amount: { value: 1.5, currency: 'EUR' }, information: ['', +"Line\n1", 2] }] }
     end
 
-    it 'converts the values, symbolizes the keys and drops the blank entries' do
+    it 'converts the values, symbolizes the keys and drops the empty entries' do
       expect(described_class.nested([reporting, {}])).to eq(
         [{ indicator: 'CRED',
            details: [{ date: Date.new(2025, 1, 5), amount: { value: 1.5, currency: 'EUR' }, information: ['Line 1', '2'] }] }]

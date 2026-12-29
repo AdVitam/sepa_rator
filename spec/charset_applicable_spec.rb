@@ -98,6 +98,16 @@ RSpec.describe SEPA::CharsetApplicable do
     end
   end
 
+  it 'refuses a blank code or date in a nested value' do
+    reportings = [{ indicator: '' }, { authority: { country: '' } }, { details: [{ code: '' }] }, { details: [{ date: ' ' }] }, { details: [{ amount: { currency: '' } }] }]
+
+    reportings.each do |reporting|
+      expect(SEPA::CreditTransferTransaction.new(regulatory_reportings: [reporting]).errors_on(:regulatory_reportings)).not_to be_empty, reporting.to_s
+    end
+    expect(SEPA::CreditTransferTransaction.new(instructions_for_creditor_agent: [{ code: '' }]).errors_on(:instructions_for_creditor_agent)).not_to be_empty
+    expect(SEPA::ContactDetails.new(other_contacts: [{ channel_type: '' }]).errors_on(:other_contacts)).not_to be_empty
+  end
+
   it 'rejects a Hash given in place of an object' do
     message = direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08)
 

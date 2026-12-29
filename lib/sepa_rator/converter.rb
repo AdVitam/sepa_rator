@@ -5,6 +5,7 @@ module SEPA
     KINDS = %i[text identifier code verbatim decimal date nested].freeze
     CHARSET_KINDS = %i[text identifier nested].freeze
     NESTED_TEXTS = %i[additional_remittance_information name type type_proprietary information instruction_info].freeze
+    NESTED_CODES = %i[code indicator country currency channel_type].freeze
     ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
 
     # A blank `text`, `verbatim` or `nested` value becomes nil. A blank code, identifier or
@@ -61,7 +62,8 @@ module SEPA
       def nested(value)
         copy(value) do |entry, key|
           case key
-          when :date then date(entry).presence
+          when :date then date(entry)
+          when *NESTED_CODES then code(entry).freeze
           when :value then entry.is_a?(Numeric) ? entry : text(entry).freeze
           else text(entry).freeze
           end
@@ -74,7 +76,7 @@ module SEPA
 
       private
 
-      # Frozen copy of nested arrays and hashes, without their blank entries.
+      # Frozen copy of nested arrays and hashes, without their blank texts nor their empty entries.
       def copy(value, key = nil, &)
         result = case value
                  when Array then value.filter_map { |entry| copy(entry, key, &) }
