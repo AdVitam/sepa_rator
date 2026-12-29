@@ -4,49 +4,51 @@ module SEPA
   class Account
     include ActiveModel::Model
     include CharsetApplicable
-    include CapabilityRequirements
     extend Converter
 
-    attr_accessor :name, :iban, :bic, :address, :agent_lei, :contact_details
+    attr_accessor :address, :contact_details
 
     convert :name, to: :text
+    convert :iban, :bic, :agent_lei, :initiating_party_lei, :initiating_party_bic, to: :code
+    # National bank code (`ClrSysMmbId`), an alternative to the BIC.
+    convert :clearing_id, to: :code
 
     validates_length_of :name, within: 1..70
+    validates_length_of :clearing_id, within: 1..35, allow_nil: true
     validates_with BICValidator, message: 'is invalid'
     validates_with IBANValidator
     validates_with LEIValidator, field_name: :agent_lei, message: 'is invalid'
-    validates :address, :contact_details, nested_model: true, allow_nil: true
+    validates_with LEIValidator, field_name: :initiating_party_lei, message: 'is invalid'
+    validates_with BICValidator, field_name: :initiating_party_bic, message: 'is invalid'
+    validates_with NestedModelValidator, attributes: :address, with: Address
+    validates_with NestedModelValidator, attributes: :contact_details, with: ContactDetails
 
-    requires_capabilities agent_lei: :agent_lei, contact_details: :contact_details, address: :account_address
-
-    # @param _builder [Nokogiri::XML::Builder]
-    # @param _profile [SEPA::Profile]
     # @abstract Override in subclasses to emit an `<Id>` block inside `<InitgPty>`.
     def initiating_party_id(_builder, _profile); end
 
     # @return [Array<String>] identifiers the caller set for `InitgPty/Id`
-    # @abstract Override in subclasses that accept initiating party identifiers.
-    def initiating_party_identifiers = [].freeze
+    def initiating_party_identifiers = [initiating_party_bic, initiating_party_lei].compact
+
+    # @abstract Identifiers checked by the profile's {Rules}.
+    def references = {}.freeze
 
     protected
 
-    def build_organisation_id(builder, identifier, profile, **options)
+    def build_organisation_id(builder, profile, identifier, scheme: nil)
+      return unless identifier || initiating_party_bic || initiating_party_lei
+
       builder.Id do
         builder.OrgId do
-          build_org_bic_and_lei(builder, profile, options)
+          builder.__send__(profile.features.org_bic_tag, initiating_party_bic) if initiating_party_bic
+          builder.LEI(initiating_party_lei) if initiating_party_lei
           if identifier
             builder.Othr do
               builder.Id(identifier)
-              builder.SchmeNm { builder.Prtry(options[:scheme]) } if options[:scheme]
+              builder.SchmeNm { builder.Prtry(scheme) } if scheme
             end
           end
         end
       end
-    end
-
-    def build_org_bic_and_lei(builder, profile, options)
-      builder.__send__(profile.features.org_bic_tag, options[:org_bic]) if options[:org_bic]
-      builder.LEI(options[:lei]) if options[:lei]
     end
   end
 end

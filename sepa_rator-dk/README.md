@@ -1,6 +1,6 @@
 # sepa_rator-dk
 
-German (Deutsche Kreditwirtschaft / GBIC) XSD schemas for [sepa_rator](https://github.com/AdVitam/sepa_rator). Required to validate the `dk.*` profiles.
+German (Deutsche Kreditwirtschaft / GBIC) XSD schemas for [sepa_rator](https://github.com/AdVitam/sepa_rator). Required by the `dk.*` profiles, except `v13`/`v12` which use the ISO schemas.
 
 ```ruby
 gem 'sepa_rator-dk'

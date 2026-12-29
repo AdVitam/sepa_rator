@@ -3,12 +3,6 @@
 require 'spec_helper'
 
 RSpec.describe SEPA::CreditTransferTransaction do
-  let(:sct_03) { SEPA::Profiles::ISO::SCT_03 }
-  let(:sct_09) { SEPA::Profiles::ISO::SCT_09 }
-  let(:sct_13) { SEPA::Profiles::ISO::SCT_13 }
-  let(:sct_epc_002_03) { SEPA::Profiles::ISO::SCT_EPC_002_03 }
-  let(:sct_epc_003_03) { SEPA::Profiles::ISO::SCT_EPC_003_03 }
-
   describe :initialize do
     it 'initializes a valid transaction' do
       expect(
@@ -22,107 +16,71 @@ RSpec.describe SEPA::CreditTransferTransaction do
     end
   end
 
-  describe :compatible_with? do
-    context 'for iso.pain.001.003.03' do
-      it 'succeeds' do
-        expect(SEPA::CreditTransferTransaction.new({})).to be_compatible_with(sct_epc_003_03)
-      end
-    end
-
-    context 'for iso.pain.001.002.03' do
-      it 'succeeds for valid attributes' do
-        expect(SEPA::CreditTransferTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, service_level: 'SEPA'))
-          .to be_compatible_with(sct_epc_002_03)
-      end
-
-      it 'fails for missing bic' do
-        expect(SEPA::CreditTransferTransaction.new(bic: nil)).not_to be_compatible_with(sct_epc_002_03)
-      end
-    end
-
-    context 'for iso.pain.001.001.03' do
-      it 'succeeds for valid attributes' do
-        expect(SEPA::CreditTransferTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, currency: 'CHF'))
-          .to be_compatible_with(sct_03)
-        expect(SEPA::CreditTransferTransaction.new(bic: nil))
-          .to be_compatible_with(sct_epc_003_03)
-      end
-
-      it 'accepts URGP service level' do
-        expect(SEPA::CreditTransferTransaction.new(service_level: 'URGP')).to be_compatible_with(sct_03)
-        expect(SEPA::CreditTransferTransaction.new(service_level: 'URGP')).to be_compatible_with(sct_09)
-        expect(SEPA::CreditTransferTransaction.new(service_level: 'URGP')).to be_compatible_with(sct_13)
-      end
-    end
-
-    context 'for iso.pain.001.001.09' do
-      it 'succeeds for valid attributes' do
-        expect(SEPA::CreditTransferTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC)).to be_compatible_with(sct_09)
-        expect(SEPA::CreditTransferTransaction.new(bic: nil)).to be_compatible_with(sct_09)
-        expect(SEPA::CreditTransferTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, currency: 'CHF'))
-          .to be_compatible_with(sct_09)
-      end
-
-      it 'accepts UETR' do
-        expect(SEPA::CreditTransferTransaction.new(uetr: '550e8400-e29b-41d4-a716-446655440000'))
-          .to be_compatible_with(sct_09)
-      end
-    end
-
-    context 'for iso.pain.001.001.13' do
-      it 'succeeds for valid attributes' do
-        expect(SEPA::CreditTransferTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC)).to be_compatible_with(sct_13)
-        expect(SEPA::CreditTransferTransaction.new(bic: nil)).to be_compatible_with(sct_13)
-      end
-
-      it 'accepts UETR' do
-        expect(SEPA::CreditTransferTransaction.new(uetr: '550e8400-e29b-41d4-a716-446655440000'))
-          .to be_compatible_with(sct_13)
-      end
-    end
-
-    context 'UETR schema compatibility' do
-      it 'rejects UETR for iso.pain.001.001.03' do
-        expect(SEPA::CreditTransferTransaction.new(uetr: '550e8400-e29b-41d4-a716-446655440000'))
-          .not_to be_compatible_with(sct_03)
-      end
-
-      it 'rejects UETR for iso.pain.001.002.03' do
-        expect(SEPA::CreditTransferTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, service_level: 'SEPA',
-                                                   uetr: '550e8400-e29b-41d4-a716-446655440000'))
-          .not_to be_compatible_with(sct_epc_002_03)
-      end
-    end
-
-    context 'instruction_for_debtor_agent_code schema compatibility' do
-      it 'accepts the code on iso.pain.001.001.13 (structured format)' do
-        expect(SEPA::CreditTransferTransaction.new(instruction_for_debtor_agent_code: 'URGP'))
-          .to be_compatible_with(sct_13)
-      end
-
-      it 'rejects the code on iso.pain.001.001.09 (text format)' do
-        expect(SEPA::CreditTransferTransaction.new(instruction_for_debtor_agent_code: 'URGP'))
-          .not_to be_compatible_with(sct_09)
-      end
-
-      it 'rejects the code on iso.pain.001.001.03 (text format)' do
-        expect(SEPA::CreditTransferTransaction.new(instruction_for_debtor_agent_code: 'URGP'))
-          .not_to be_compatible_with(sct_03)
-      end
-    end
-  end
-
   context 'Requested date' do
     around { |example| travel_to(Time.new(2025, 6, 15, 12, 0, 0)) { example.run } }
 
     it 'allows valid value' do
-      expect(SEPA::CreditTransferTransaction).to accept(nil, Date.new(1999, 1, 1), Date.today, Date.today.next,
-                                                        Date.today + 2, for: :requested_date)
+      expect(SEPA::CreditTransferTransaction).to accept(nil, Date.current, Date.current.next, '2025-06-15', Time.now, for: :requested_date)
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept(Date.new(1995, 12, 21), Date.today - 1,
+      expect(SEPA::CreditTransferTransaction).not_to accept(Date.new(1999, 1, 1), Date.current.prev_day, '2025-06-14', 'tomorrow', 20_250_616,
                                                             for: :requested_date)
+    end
+
+    it 'defaults to today' do
+      expect(SEPA::CreditTransferTransaction.new.requested_date).to eq(Date.new(2025, 6, 15))
+    end
+
+    it 'reports a value that is not a date' do
+      expect(SEPA::CreditTransferTransaction.new(requested_date: 'tomorrow').errors_on(:requested_date)).to eq(['is not a date'])
+    end
+  end
+
+  context 'Service level' do
+    def service_level(attributes) = SEPA::CreditTransferTransaction.new(attributes).service_level
+
+    it 'defaults to SEPA for EUR only' do
+      expect(service_level({})).to eq('SEPA')
+      expect(service_level(currency: 'CHF')).to be_nil
+    end
+
+    it 'keeps an explicit value' do
+      expect(service_level(service_level: 'URGP')).to eq('URGP')
+      expect(service_level(service_level: nil)).to be_nil
+      expect(service_level('service_level' => nil)).to be_nil
+    end
+  end
+
+  context 'Local instrument and clearing id' do
+    it 'allows valid value' do
+      expect(SEPA::CreditTransferTransaction).to accept(nil, 'INST', 'X' * 35, for: %i[local_instrument clearing_id])
+    end
+
+    it 'does not allow invalid value' do
+      expect(SEPA::CreditTransferTransaction).not_to accept('X' * 36, for: %i[local_instrument clearing_id])
+    end
+  end
+
+  context 'Credit transfer mandate date of signature' do
+    it 'allows valid value' do
+      expect(SEPA::CreditTransferTransaction).to accept(nil, Date.new(2020, 2, 29), '2020-02-29', for: :credit_transfer_mandate_date_of_signature)
+    end
+
+    it 'does not allow invalid value' do
+      expect(SEPA::CreditTransferTransaction).not_to accept('2021-02-29', 'invalid', for: :credit_transfer_mandate_date_of_signature)
+    end
+  end
+
+  context 'Instructions for creditor agent' do
+    it 'allows valid value' do
+      expect(SEPA::CreditTransferTransaction).to accept(nil, '', [], [{ code: 'HOLD' }], [{ 'instruction_info' => 'X' * 140 }],
+                                                        for: :instructions_for_creditor_agent)
+    end
+
+    it 'does not allow invalid value' do
+      expect(SEPA::CreditTransferTransaction).not_to accept('HOLD', ['HOLD'], [{ info: 'Hold' }], [{ instruction_info: 'X' * 141 }],
+                                                            for: :instructions_for_creditor_agent)
     end
   end
 
@@ -132,7 +90,7 @@ RSpec.describe SEPA::CreditTransferTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept('', 'LOW', 'high', for: :instruction_priority)
+      expect(SEPA::CreditTransferTransaction).not_to accept('LOW', 'high', for: :instruction_priority)
     end
   end
 
@@ -142,19 +100,19 @@ RSpec.describe SEPA::CreditTransferTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept('', 'INVALID', 'slev', for: :charge_bearer)
+      expect(SEPA::CreditTransferTransaction).not_to accept('INVALID', 'slev', for: :charge_bearer)
     end
   end
 
   context 'Creditor Address' do
     it 'accepts valid address_line' do
-      expect(SEPA::CreditTransferTransaction).to accept(SEPA::CreditorAddress.new(
+      expect(SEPA::CreditTransferTransaction).to accept(SEPA::Address.new(
                                                           country_code: 'CH', address_line1: 'Musterstrasse 123', address_line2: '1234 Musterstadt'
                                                         ), for: :creditor_address)
     end
 
     it 'accepts valid structured address' do
-      expect(SEPA::CreditTransferTransaction).to accept(SEPA::CreditorAddress.new(
+      expect(SEPA::CreditTransferTransaction).to accept(SEPA::Address.new(
                                                           country_code: 'CH', street_name: 'Mustergasse', building_number: '123',
                                                           post_code: '1234', town_name: 'Musterstadt'
                                                         ), for: :creditor_address)
@@ -167,7 +125,7 @@ RSpec.describe SEPA::CreditTransferTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept('', 'X' * 5, for: :category_purpose)
+      expect(SEPA::CreditTransferTransaction).not_to accept('X' * 5, for: :category_purpose)
     end
   end
 
@@ -177,7 +135,7 @@ RSpec.describe SEPA::CreditTransferTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept('', 'X' * 5, for: :purpose_code)
+      expect(SEPA::CreditTransferTransaction).not_to accept('X' * 5, for: :purpose_code)
     end
   end
 
@@ -187,7 +145,7 @@ RSpec.describe SEPA::CreditTransferTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept('', 'X' * 71, for: :ultimate_creditor_name)
+      expect(SEPA::CreditTransferTransaction).not_to accept('X' * 71, for: :ultimate_creditor_name)
     end
   end
 
@@ -197,7 +155,7 @@ RSpec.describe SEPA::CreditTransferTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept('', 'X' * 71, for: :ultimate_debtor_name)
+      expect(SEPA::CreditTransferTransaction).not_to accept('X' * 71, for: :ultimate_debtor_name)
     end
   end
 
@@ -253,10 +211,43 @@ RSpec.describe SEPA::CreditTransferTransaction do
       expect(txn.errors_on(:regulatory_reportings).join).to include('authority country must be a 2-letter code')
     end
 
+    it 'names the unknown keys, which would be lost' do
+      {
+        { indicateur: 'CRED' } => 'entry 0 has unknown keys: indicateur',
+        { authority: { nom: 'Bundesbank' } } => 'entry 0 authority has unknown keys: nom',
+        { details: [{ info: 'Info line' }] } => 'entry 0 detail 0 has unknown keys: info',
+        { details: [{ amount: { cents: 100 } }] } => 'entry 0 detail 0 amount has unknown keys: cents'
+      }.each do |reporting, message|
+        expect(SEPA::CreditTransferTransaction.new(regulatory_reportings: [reporting]).errors_on(:regulatory_reportings)).to eq([message])
+      end
+    end
+
+    it 'reports a value of the wrong type' do
+      {
+        'CRED' => 'must be an Array',
+        ['CRED'] => 'entry 0 must be a Hash',
+        [{ details: 'Info line' }] => 'entry 0 details must be an Array',
+        [{ details: ['Info line'] }] => 'entry 0 detail 0 must be a Hash',
+        [{ authority: 'Bundesbank' }] => 'entry 0 authority must be a Hash',
+        ([{ indicator: 'CRED' }] * 11) => 'maximum 10 entries',
+        [{ details: [{ amount: { value: Float::NAN, currency: 'EUR' } }] }] => 'entry 0 detail 0 amount value must be finite'
+      }.each do |reportings, message|
+        expect(SEPA::CreditTransferTransaction.new(regulatory_reportings: reportings).errors_on(:regulatory_reportings)).to eq([message])
+      end
+    end
+
+    it 'converts a detail date' do
+      ['2025-01-05', Time.new(2025, 1, 5, 12), DateTime.new(2025, 1, 5)].each do |date|
+        txn = SEPA::CreditTransferTransaction.new(regulatory_reportings: [{ details: [{ date: date }] }])
+        expect(txn.errors_on(:regulatory_reportings)).to be_empty
+        expect(txn.regulatory_reportings).to eq([{ details: [{ date: Date.new(2025, 1, 5) }] }])
+      end
+    end
+
     it 'validates detail date is a Date' do
       txn = SEPA::CreditTransferTransaction.new(
         name: 'Test AG', iban: SEPA::TestData::CT_TX_IBAN, amount: 100,
-        regulatory_reportings: [{ details: [{ date: '2025-01-01' }] }]
+        regulatory_reportings: [{ details: [{ date: '01/05/2025' }] }]
       )
       expect(txn.errors_on(:regulatory_reportings).join).to include('date must be a Date')
     end
@@ -326,27 +317,6 @@ RSpec.describe SEPA::CreditTransferTransaction do
         }]
       )
       expect(txn.errors_on(:regulatory_reportings)).to be_empty
-    end
-  end
-
-  describe 'compatible_with? with LEI' do
-    it 'rejects LEI for iso.pain.001.001.03' do
-      expect(SEPA::CreditTransferTransaction.new(agent_lei: SEPA::TestData::LEI))
-        .not_to be_compatible_with(sct_03)
-    end
-
-    it 'rejects LEI for iso.pain.001.002.03' do
-      expect(SEPA::CreditTransferTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, service_level: 'SEPA',
-                                                 agent_lei: SEPA::TestData::LEI))
-        .not_to be_compatible_with(sct_epc_002_03)
-    end
-
-    it 'accepts LEI for iso.pain.001.001.09' do
-      expect(SEPA::CreditTransferTransaction.new(agent_lei: SEPA::TestData::LEI)).to be_compatible_with(sct_09)
-    end
-
-    it 'accepts LEI for iso.pain.001.001.13' do
-      expect(SEPA::CreditTransferTransaction.new(agent_lei: SEPA::TestData::LEI)).to be_compatible_with(sct_13)
     end
   end
 end

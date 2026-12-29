@@ -3,8 +3,7 @@
 require 'spec_helper'
 
 class DummyTransaction < SEPA::Transaction
-  def valid? = true
-  def compatible_with?(_profile) = true
+  clear_validators!
 end
 
 class DummyMessage < SEPA::Message
@@ -12,6 +11,10 @@ class DummyMessage < SEPA::Message
   XML_MAIN_TAG = :Dummy
   self.account_class = SEPA::Account
   self.transaction_class = DummyTransaction
+
+  private
+
+  def transaction_group(transaction) = transaction
 end
 
 # A profile reserved for unit tests of the abstract Message base class.
@@ -23,11 +26,9 @@ DUMMY_PROFILE = SEPA::Profile.new(
   namespace: 'urn:dummy',
   features: SEPA::ProfileFeatures.default,
   validators: [].freeze,
-  capabilities: [].freeze,
   transaction_stages: [].freeze,
   payment_info_stages: [].freeze,
-  group_header_stages: [].freeze,
-  accept_transaction: nil
+  group_header_stages: [].freeze
 )
 
 RSpec.describe SEPA::Message do
@@ -45,6 +46,30 @@ RSpec.describe SEPA::Message do
 
     it 'sums up selected transactions' do
       expect(subject.amount_total([subject.transactions[0]])).to eq(1.1)
+    end
+
+    it 'counts a transaction added after a first read' do
+      expect { subject.add_transaction(amount: 1) }.to change(subject, :amount_total).by(1).and change { subject.transactions.size }.by(1)
+    end
+  end
+
+  describe 'collections' do
+    subject(:message) { DummyMessage.new(profile: DUMMY_PROFILE).tap { |message| message.add_transaction(amount: 1) } }
+
+    it 'cannot be changed without add_transaction' do
+      expect { message.transactions.shift }.to raise_error(FrozenError)
+      expect { message.grouped_transactions.clear }.to raise_error(FrozenError)
+      expect { message.grouped_transactions.values.first << DummyTransaction.new }.to raise_error(FrozenError)
+    end
+
+    it 'follow a transaction added after a first read' do
+      expect { message.add_transaction(amount: 1, currency: 'CHF') }.to change { message.grouped_transactions.size }.by(1)
+    end
+  end
+
+  describe 'copy' do
+    it 'is refused, for the payments not to be sent twice' do
+      %i[dup clone].each { |copy| expect { DummyMessage.new(profile: DUMMY_PROFILE).public_send(copy) }.to raise_error(TypeError, "can't copy a DummyMessage") }
     end
   end
 
@@ -84,11 +109,21 @@ RSpec.describe SEPA::Message do
         ['my_MESSAGE_ID/123', # contains underscore
          '',                  # blank string
          'üöäß',              # non-ASCII chars
+         'A|B',
          '1' * 36].each do |arg| # too long
           expect do
             subject.message_identification = arg
           end.to raise_error(ArgumentError)
         end
+      end
+
+      it 'keeps its own frozen copy' do
+        value = +'ABC'
+        subject.message_identification = value
+        value << '_é'
+
+        expect(subject.message_identification).to eq('ABC').and be_frozen
+        expect(DummyMessage.new(profile: DUMMY_PROFILE).message_identification).to be_frozen
       end
 
       it 'denies argument other than String' do
@@ -100,6 +135,16 @@ RSpec.describe SEPA::Message do
           end.to raise_error(ArgumentError)
         end
       end
+    end
+  end
+
+  describe :batches do
+    it 'never writes a double slash when the identification is cut on a slash' do
+      message = DummyMessage.new(profile: DUMMY_PROFILE)
+      message.message_identification = "#{'A' * 32}/BC"
+      message.add_transaction amount: 1
+
+      expect(message.batches).to eq(["#{'A' * 32}/1"])
     end
   end
 
@@ -116,23 +161,39 @@ RSpec.describe SEPA::Message do
 
     describe 'setter' do
       it 'accepts date time strings' do
-        ['2017-01-05T12:28:52', '2017-01-05T12:28:52Z', '2017-01-05 12:28:52', '2017-01-05T12:28:52+01:00'].each do |valid_dt|
+        ['2017-01-05T12:28:52', '2017-01-05T12:28:52Z', '2017-01-05T12:28:52.123Z', '2017-01-05T12:28:52+01:00'].each do |valid_dt|
           subject.creation_date_time = valid_dt
           expect(subject.creation_date_time).to eq(valid_dt)
         end
       end
 
+      it 'keeps its own frozen copy' do
+        value = +'2017-01-05T12:28:52'
+        subject.creation_date_time = value
+        value.replace('x')
+
+        expect(subject.creation_date_time).to eq('2017-01-05T12:28:52').and be_frozen
+        expect(DummyMessage.new(profile: DUMMY_PROFILE).creation_date_time).to be_frozen
+      end
+
+      it 'accepts a Time and a DateTime' do
+        [Time.utc(2017, 1, 5, 12, 28, 52), DateTime.new(2017, 1, 5, 12, 28, 52)].each do |value|
+          subject.creation_date_time = value
+          expect(subject.creation_date_time).to eq(value.iso8601)
+        end
+      end
+
       it 'denies invalid string' do
-        ['an arbitrary string',
-         ''].each do |arg|
+        ['an arbitrary string', '', '2017-01-05 12:28:52', "x\n2017-01-05T12:28:52", '2017-01-05T12:28:52 and more'].each do |arg|
           expect do
             subject.creation_date_time = arg
           end.to raise_error(ArgumentError)
         end
       end
 
-      it 'denies argument other than String' do
+      it 'denies any other type' do
         [123,
+         Date.new(2017, 1, 5),
          nil,
          :foo].each do |arg|
           expect do

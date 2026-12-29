@@ -3,80 +3,47 @@
 module SEPA
   module Builders
     module CreditTransfer
-      class PaymentInformation < Stage
-        def call
-          message.grouped_transactions.each do |group, transactions|
-            builder.PmtInf do
-              emit_header(group, transactions)
-              emit_payment_type_information(group)
-              emit_requested_execution_date(group)
-              emit_debtor_info
-              emit_pmtinf_debtor_agent_instruction(group)
-              builder.ChrgBr(group.charge_bearer) if group.charge_bearer
-
-              transactions.each { |transaction| emit_transaction(transaction, group) }
-            end
-          end
-        end
+      class PaymentInformation < Builders::PaymentInformation
+        PAYMENT_METHOD = 'TRF'
+        TRANSACTION_TAG = :CdtTrfTxInf
 
         private
 
-        def emit_header(group, transactions)
-          builder.PmtInfId(message.payment_information_identification(group))
-          builder.PmtMtd('TRF')
-          builder.BtchBookg(group.batch_booking)
-          builder.NbOfTxs(transactions.length)
-          builder.CtrlSum(XmlBuilder.format_amount(message.amount_total(transactions)))
+        def build_group(group)
+          build_payment_type_information(group)
+          build_requested_execution_date(group)
+          build_debtor(message.account)
+          builder.InstrForDbtrAgt(group.debtor_agent_instruction) if group.debtor_agent_instruction
+          builder.ChrgBr(group.charge_bearer) if group.charge_bearer
         end
 
-        def emit_payment_type_information(group)
-          return unless group.service_level || group.category_purpose || group.instruction_priority
+        def build_payment_type_information(group)
+          return unless group.instruction_priority || group.service_level || group.local_instrument || group.category_purpose
 
           builder.PmtTpInf do
             builder.InstrPrty(group.instruction_priority) if group.instruction_priority
             builder.SvcLvl { builder.Cd(group.service_level) } if group.service_level
+            builder.LclInstrm { builder.Cd(group.local_instrument) } if group.local_instrument
             builder.CtgyPurp { builder.Cd(group.category_purpose) } if group.category_purpose
           end
         end
 
-        def emit_requested_execution_date(group)
-          if profile.features.wrap_date
-            builder.ReqdExctnDt { builder.Dt(group.requested_date.iso8601) }
-          else
-            builder.ReqdExctnDt(group.requested_date.iso8601)
-          end
+        def build_requested_execution_date(group)
+          date = group.requested_date.iso8601
+          profile.features.wrap_date ? builder.ReqdExctnDt { builder.Dt(date) } : builder.ReqdExctnDt(date)
         end
 
-        def emit_debtor_info
-          account = message.account
-          builder.Dbtr do
-            builder.Nm(account.name)
-            XmlBuilder.build_postal_address(builder, account.address)
-            XmlBuilder.build_contact_details(builder, account.contact_details)
-          end
+        def build_debtor(account)
+          XmlBuilder.build_party(builder, :Dbtr, account.name, account.address, account.contact_details)
           XmlBuilder.build_iban_account(builder, :DbtrAcct, account.iban)
           builder.DbtrAgt do
-            XmlBuilder.build_agent_bic(builder, account.bic, profile, fallback: true, lei: account.agent_lei)
+            XmlBuilder.build_financial_institution(builder, profile, account, clearing_id: account.clearing_id || iban_clearing_id(account))
           end
         end
 
-        def emit_pmtinf_debtor_agent_instruction(group)
-          return unless group.debtor_agent_instruction
-
-          builder.InstrForDbtrAgt(group.debtor_agent_instruction)
-        end
-
-        def emit_transaction(transaction, group)
-          txn_context = Context.new(
-            message: message,
-            profile: profile,
-            builder: builder,
-            transaction: transaction,
-            group: group
-          )
-          builder.CdtTrfTxInf do
-            profile.transaction_stages.each { |stage| stage.call(txn_context) }
-          end
+        # The Swiss v09 XSD has no `Othr/Id NOTPROVIDED`. The IID keeps the leading zeros of the IBAN.
+        def iban_clearing_id(account)
+          Rules::Swiss.iid(account.iban) if profile.features.clearing_system && !account.bic
         end
       end
     end

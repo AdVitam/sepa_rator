@@ -16,7 +16,7 @@ RSpec.describe SEPA::DirectDebit do
       sdd = SEPA::DirectDebit.new(name: SEPA::TestData::CREDITOR_NAME, iban: SEPA::TestData::DEBTOR_IBAN,
                                   bic: SEPA::TestData::DEBTOR_BIC,
                                   creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER)
-      expect(sdd.profile).to equal(SEPA::Profiles::EPC::SDD_12)
+      expect(sdd.profile).to equal(SEPA::Profiles::EPC::SDD_08)
     end
 
     it 'rejects a CreditTransfer profile' do
@@ -58,9 +58,23 @@ RSpec.describe SEPA::DirectDebit do
       expect(sdd.batch_id('EXAMPLE REFERENCE 2')).to match(%r{#{message_id_regex}/2})
       expect(sdd.batch_id('EXAMPLE REFERENCE 3')).to match(%r{#{message_id_regex}/1})
     end
+
+    it 'finds a reference the character set changed' do
+      sdd = build_dd(SEPA::Profiles::EPC::SDD_08) { |message| message.add_transaction(direct_debit_transaction(reference: 'INV_2026_1')) }
+
+      expect([sdd.batch_id('INV_2026_1'), sdd.batch_id('INV-2026-1')]).to eq(sdd.batches * 2)
+      expect(sdd.batch_id('INV')).to be_nil
+    end
   end
 
   describe :batches do
+    it 'has one batch per currency' do
+      sdd = direct_debit_message
+      %w[EUR CHF EUR].each { |currency| sdd.add_transaction(direct_debit_transaction(currency: currency)) }
+
+      expect(sdd.batches.size).to eq(2)
+    end
+
     it 'returns an array of batch ids in the sepa message' do
       sdd = direct_debit_message
       sdd.add_transaction(direct_debit_transaction(reference: 'EXAMPLE REFERENCE 1'))
@@ -87,8 +101,8 @@ RSpec.describe SEPA::DirectDebit do
 
     context 'with debtor address using AdrLine (IBAN-only)' do
       let(:setup) do
-        sda = SEPA::DebtorAddress.new(country_code: 'CH', address_line1: 'Mustergasse 123',
-                                      address_line2: '1234 Musterstadt')
+        sda = SEPA::Address.new(country_code: 'CH', address_line1: 'Mustergasse 123',
+                                address_line2: '1234 Musterstadt')
         ->(sdd) { sdd.add_transaction(direct_debit_transaction_alt(debtor_address: sda)) }
       end
 
@@ -102,8 +116,8 @@ RSpec.describe SEPA::DirectDebit do
 
     context 'with debtor address using structured fields' do
       let(:setup) do
-        sda = SEPA::DebtorAddress.new(country_code: 'CH', street_name: 'Mustergasse', building_number: '123',
-                                      post_code: '1234', town_name: 'Musterstadt')
+        sda = SEPA::Address.new(country_code: 'CH', street_name: 'Mustergasse', building_number: '123',
+                                post_code: '1234', town_name: 'Musterstadt')
         ->(sdd) { sdd.add_transaction(direct_debit_transaction_alt(debtor_address: sda)) }
       end
 
@@ -126,9 +140,9 @@ RSpec.describe SEPA::DirectDebit do
           end
         end
 
-        it 'fails at construction for pain.008.002.02 (requires BIC)' do
-          expect { build_dd(sdd_epc_002_02, bic: nil, &setup) }
-            .to raise_error(SEPA::ValidationError, /missing the required BIC/)
+        it 'is rejected by the pain.008.002.02 schema, which requires a BIC' do
+          expect { build_dd(sdd_epc_002_02, bic: nil, &setup).to_xml }
+            .to raise_error(SEPA::SchemaValidationError, /FinInstnId|Othr|BIC/)
         end
       end
 
@@ -218,7 +232,7 @@ RSpec.describe SEPA::DirectDebit do
         end
 
         it 'contains <ReqdColltnDt>' do
-          expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf/ReqdColltnDt', Date.new(1999, 1, 1).iso8601)
+          expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf/ReqdColltnDt', Date.current.next.iso8601)
         end
 
         it 'contains <PmtMtd>' do
@@ -405,6 +419,11 @@ RSpec.describe SEPA::DirectDebit do
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[4]/PmtTpInf/SeqTp', 'FNAL')
         end
 
+        it 'sums up the whole message in the group header' do
+          expect(xml).to have_xml('//GrpHdr/NbOfTxs', '4')
+          expect(xml).to have_xml('//GrpHdr/CtrlSum', '15.00')
+        end
+
         it 'has multiple control sums' do
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[1]/CtrlSum', '1.00')
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[2]/CtrlSum', '2.00')
@@ -431,15 +450,78 @@ RSpec.describe SEPA::DirectDebit do
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[2]/Cdtr/Nm', 'Creditor Inc.')
         end
 
-        it 'rejects a per-transaction creditor_account override that carries an LEI on a non-LEI profile' do
+        it 'writes the account of the transaction instead of the one of the message' do
+          expect(xml).to have_xml('//PmtInf[1]/CdtrAcct/Id/IBAN', SEPA::TestData::DEBTOR_IBAN)
+          expect(xml).to have_xml('//PmtInf[2]/CdtrAcct/Id/IBAN', 'NL08RABO0135742099')
+          expect(xml).to have_xml('//PmtInf[2]/CdtrAgt/FinInstnId/BIC', 'RABONL2U')
+          expect(xml).to have_xml('//PmtInf[2]/CdtrSchmeId/Id/PrvtId/Othr/Id', 'NL53ZZZ091734220000')
+        end
+
+        it 'separates creditors that only differ by their IBAN' do
+          ibans = ['NL08RABO0135742099', SEPA::TestData::CT_TX_IBAN]
           sdd = build_dd(sdd_02)
-          override = SEPA::CreditorAccount.new(
-            name: 'Creditor Inc.', bic: 'RABONL2U', iban: 'NL08RABO0135742099',
-            creditor_identifier: 'NL53ZZZ091734220000', agent_lei: SEPA::TestData::LEI
-          )
-          expect do
-            sdd.add_transaction(direct_debit_transaction.merge(creditor_account: override))
-          end.to raise_error(SEPA::ValidationError, /creditor_account\.agent_lei requires capability :agent_lei/)
+          ibans.each do |iban|
+            sdd.add_transaction(direct_debit_transaction(creditor_account: SEPA::CreditorAccount.new(
+              name: 'Creditor Inc.', iban: iban, creditor_identifier: 'NL53ZZZ091734220000'
+            )))
+          end
+          xml = sdd.to_xml
+
+          ibans.each.with_index(1) { |iban, position| expect(xml).to have_xml("//PmtInf[#{position}]/CdtrAcct/Id/IBAN", iban) }
+        end
+
+        it 'separates creditors that only differ by their address' do
+          sdd = build_dd(SEPA::Profiles::EPC::SDD_08)
+          %w[Berlin Paris].each do |town|
+            sdd.add_transaction(direct_debit_transaction(creditor_account: SEPA::CreditorAccount.new(
+              name: 'Creditor Inc.', iban: 'NL08RABO0135742099', creditor_identifier: 'NL53ZZZ091734220000',
+              address: SEPA::Address.new(country_code: 'DE', town_name: town)
+            )))
+          end
+          xml = sdd.to_xml
+
+          %w[Berlin Paris].each.with_index(1) { |town, position| expect(xml).to have_xml("//PmtInf[#{position}]/Cdtr/PstlAdr/TwnNm", town) }
+        end
+
+        it 'groups equal overrides, even held by distinct objects, in one PmtInf' do
+          sdd = build_dd(sdd_02)
+          3.times do |i|
+            sdd.add_transaction(direct_debit_transaction.merge(creditor_account: SEPA::CreditorAccount.new(
+              name: i == 2 ? 'Other Inc.' : 'Creditor Inc.', bic: 'RABONL2U', iban: 'NL08RABO0135742099',
+              creditor_identifier: 'NL53ZZZ091734220000'
+            )))
+          end
+
+          expect(sdd.batches.size).to eq(2)
+        end
+
+        describe 'the message account' do
+          let(:details) { { address: SEPA::Address.new(country_code: 'DE', town_name: 'Berlin'), contact_details: SEPA::ContactDetails.new(name: 'Contact') } }
+          let(:other) { { name: 'Other', iban: 'NL08RABO0135742099', creditor_identifier: 'NL53ZZZ091734220000' } }
+
+          def debit(account, *creditor_accounts, profile: SEPA::Profiles::EPC::SDD_08)
+            build_dd(profile, account) do |sdd|
+              creditor_accounts.each { |creditor| sdd.add_transaction(direct_debit_transaction(creditor_account: creditor && SEPA::CreditorAccount.new(creditor))) }
+            end
+          end
+
+          it 'refuses content no payment block writes' do
+            expect(debit({ address: details[:address] }, other).tap(&:valid?).errors[:base])
+              .to eq(['account.address would be lost: every transaction has its own creditor_account'])
+            expect { debit({ agent_lei: SEPA::TestData::LEI }, other).to_xml }.to raise_error(SEPA::ValidationError, /account\.agent_lei would be lost/)
+          end
+
+          it 'accepts content written by a block or by the group header' do
+            expect(debit(details, other, nil)).to be_valid
+            expect(debit(details, { **other, address: details[:address].dup })).to be_valid
+            expect(debit({ contact_details: details[:contact_details] }, other).to_xml).to have_xml('//InitgPty/CtctDtls/Nm', 'Contact')
+          end
+
+          it 'refuses contact details where InitgPty has no room for them' do
+            sdd = debit({ contact_details: details[:contact_details] }, other, profile: SEPA::Profiles::AT::SDD_08)
+
+            expect { sdd.to_xml }.to raise_error(SEPA::ValidationError, /account\.contact_details would be lost/)
+          end
         end
 
         it 'rejects a per-transaction creditor_account override that sets an initiating party' do
@@ -450,18 +532,7 @@ RSpec.describe SEPA::DirectDebit do
           )
           expect do
             sdd.add_transaction(direct_debit_transaction.merge(creditor_account: override))
-          end.to raise_error(SEPA::ValidationError, /creditor_account\.initiating_party_\* is ignored/)
-        end
-
-        it 'rejects a per-transaction creditor_account override that is missing a required BIC' do
-          sdd = build_dd(sdd_epc_002_02)
-          override = SEPA::CreditorAccount.new(
-            name: 'Creditor Inc.', iban: 'NL08RABO0135742099',
-            creditor_identifier: 'NL53ZZZ091734220000'
-          )
-          expect do
-            sdd.add_transaction(direct_debit_transaction.merge(creditor_account: override))
-          end.to raise_error(SEPA::ValidationError, /creditor_account is missing the required BIC/)
+          end.to raise_error(SEPA::ValidationError, /initiating_party_\* is ignored/)
         end
       end
 
@@ -485,7 +556,7 @@ RSpec.describe SEPA::DirectDebit do
           xml = sdd.to_xml # raises on XSD violation
 
           doc = Nokogiri::XML(xml).remove_namespaces!
-          expected = profile.features.smnda_in_debtor_agent ? 'OrgnlDbtrAgt/FinInstnId/Othr/Id' : 'OrgnlDbtrAcct/Id/Othr/Id'
+          expected = profile.id.match?(/\Aiso\.pain\.008\.00[23]/) ? 'OrgnlDbtrAgt/FinInstnId/Othr/Id' : 'OrgnlDbtrAcct/Id/Othr/Id'
           expect(doc.at_xpath("//AmdmntInfDtls/#{expected}")&.text).to eq('SMNDA')
           expect(doc.xpath('//AmdmntInfDtls/OrgnlDbtrAgt | //AmdmntInfDtls/OrgnlDbtrAcct').size).to eq(1)
         end
@@ -694,7 +765,7 @@ RSpec.describe SEPA::DirectDebit do
     let(:setup) do
       lambda do |sdd|
         sdd.add_transaction(direct_debit_transaction(
-                              debtor_address: SEPA::DebtorAddress.new(
+                              debtor_address: SEPA::Address.new(
                                 country_code: 'DE', street_name: 'Hauptstrasse', building_name: 'Tower A',
                                 floor: '3', post_code: '10115', town_name: 'Berlin'
                               )
@@ -716,7 +787,7 @@ RSpec.describe SEPA::DirectDebit do
     let(:setup) do
       lambda do |sdd|
         sdd.add_transaction(direct_debit_transaction(
-                              debtor_address: SEPA::DebtorAddress.new(
+                              debtor_address: SEPA::Address.new(
                                 country_code: 'DE', street_name: 'Hauptstrasse',
                                 care_of: 'c/o Max Mustermann', unit_number: '4B',
                                 post_code: '10115', town_name: 'Berlin'
@@ -767,10 +838,6 @@ RSpec.describe SEPA::DirectDebit do
       expect(build_dd(sdd_08, &setup).to_xml)
         .to have_xml('//Document/CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/PmtId/UETR',
                      '550e8400-e29b-41d4-a716-446655440000')
-    end
-
-    it 'is rejected at add_transaction time for pain.008.001.02' do
-      expect { build_dd(sdd_02, &setup) }.to raise_error(SEPA::ValidationError, /transaction\.uetr requires capability :uetr/)
     end
   end
 
@@ -892,10 +959,6 @@ RSpec.describe SEPA::DirectDebit do
     it 'contains LEI in DbtrAgt/FinInstnId' do
       expect(build_dd(sdd_08, &setup).to_xml)
         .to have_xml('//Document/CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/DbtrAgt/FinInstnId/LEI', SEPA::TestData::LEI)
-    end
-
-    it 'is rejected at add_transaction time for pain.008.001.02' do
-      expect { build_dd(sdd_02, &setup) }.to raise_error(SEPA::ValidationError, /transaction\.agent_lei requires capability :agent_lei/)
     end
   end
 

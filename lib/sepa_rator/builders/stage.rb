@@ -2,7 +2,7 @@
 
 module SEPA
   module Builders
-    Context = Data.define(:message, :profile, :builder, :transaction, :group)
+    Context = Data.define(:message, :profile, :builder, :transaction)
 
     class Stage
       def self.call(context)
@@ -24,7 +24,6 @@ module SEPA
       def builder = context.builder
       def profile = context.profile
       def transaction = context.transaction
-      def group = context.group
       def message = context.message
     end
   end

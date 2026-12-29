@@ -4,45 +4,47 @@ module SEPA
   class DirectDebitTransaction < Transaction
     SEQUENCE_TYPES = %w[FRST OOFF RCUR FNAL RPRE].freeze
     LOCAL_INSTRUMENTS = %w[CORE COR1 B2B].freeze
-    CHARGE_BEARERS = %w[DEBT CRED SHAR SLEV].freeze
+    # What `OrgnlCdtrSchmeId` has room for, and what it does not.
+    ORIGINAL_CREDITOR_FIELDS = %i[name address creditor_identifier contact_details].freeze
+    UNUSED_ORIGINAL_FIELDS = (CreditorAccount.converted_attributes.keys - ORIGINAL_CREDITOR_FIELDS).freeze
+    private_constant :ORIGINAL_CREDITOR_FIELDS, :UNUSED_ORIGINAL_FIELDS
 
-    attr_accessor :mandate_id,
-                  :mandate_date_of_signature,
-                  :local_instrument,
-                  :sequence_type,
-                  :creditor_account,
-                  :charge_bearer,
-                  :original_mandate_id,
-                  :original_debtor_account,
+    attr_accessor :creditor_account, :debtor_address, :debtor_contact_details,
                   :same_mandate_new_debtor_agent,
-                  :original_creditor_account,
-                  :debtor_contact_details,
-                  :debtor_address
+                  # Former name and/or identifier of the creditor, not a full account.
+                  :original_creditor_account
 
-    validates_with MandateIdentifierValidator, field_name: :mandate_id, message: 'is invalid'
+    convert :mandate_id, :original_mandate_id, :original_debtor_account, :local_instrument, :sequence_type, to: :code
+    convert :mandate_date_of_signature, to: :date
+
+    validates_with MandateIdentifierValidator, message: 'is invalid'
+    validates_with MandateIdentifierValidator, field_name: :original_mandate_id, message: 'is invalid', if: :original_mandate_id
+    validates_with IBANValidator, field_name: :original_debtor_account, message: 'is not a valid IBAN', if: :original_debtor_account
     validates_presence_of :mandate_date_of_signature
     validates_inclusion_of :local_instrument, in: LOCAL_INSTRUMENTS
     validates_inclusion_of :sequence_type, in: SEQUENCE_TYPES
-    validates_inclusion_of :charge_bearer, in: CHARGE_BEARERS, allow_nil: true
-    validates :debtor_address, :debtor_contact_details, :creditor_account, nested_model: true, allow_nil: true
-    validate { |t| t.validate_requested_date_after(Date.current.next) }
+    validates_inclusion_of :same_mandate_new_debtor_agent, in: [true, false], allow_nil: true
+    validates_with NestedModelValidator, attributes: :debtor_address, with: Address
+    validates_with NestedModelValidator, attributes: :debtor_contact_details, with: ContactDetails
+    validates_with NestedModelValidator, attributes: :creditor_account, with: CreditorAccount
 
-    requires_capabilities debtor_contact_details: :contact_details
-
-    validate do |t|
-      errors.add(:original_mandate_id, 'is invalid') if original_mandate_id && !original_mandate_id.to_s.match?(MandateIdentifierValidator::REGEX)
-
-      if original_debtor_account && !original_debtor_account.to_s.empty? && !IBANValidator.valid_iban?(original_debtor_account)
-        errors.add(:original_debtor_account, 'is not a valid IBAN')
+    validates_each :mandate_date_of_signature, allow_nil: true do |record, attribute, date|
+      if !date.is_a?(Date)
+        record.errors.add(attribute, 'is not a date')
+      elsif date > Date.current
+        record.errors.add(attribute, 'is in the future')
       end
+    end
 
+    validates_each :original_creditor_account, allow_nil: true do |record, attribute, account|
+      record.errors.add(attribute, 'must be a SEPA::CreditorAccount') unless account.is_a?(CreditorAccount)
+    end
+
+    validate :validate_creditor_account, if: -> { creditor_account.is_a?(CreditorAccount) }
+    validate :validate_original_creditor_account, if: -> { original_creditor_account.is_a?(CreditorAccount) }
+
+    validate do
       errors.add(:same_mandate_new_debtor_agent, 'cannot be combined with original_debtor_account') if original_debtor_account && same_mandate_new_debtor_agent
-
-      if t.mandate_date_of_signature.is_a?(Date)
-        errors.add(:mandate_date_of_signature, 'is in the future') if t.mandate_date_of_signature > Date.current
-      else
-        errors.add(:mandate_date_of_signature, 'is not a Date')
-      end
     end
 
     def initialize(attributes = {})
@@ -59,8 +61,45 @@ module SEPA
       original_mandate_id || original_debtor_account || same_mandate_new_debtor_agent || original_creditor_account
     end
 
-    def compatible_with?(profile)
-      super && (creditor_account.nil? || creditor_account.capability_violation(profile).nil?)
+    def references
+      {
+        **super,
+        mandate_id: mandate_id,
+        original_mandate_id: original_mandate_id,
+        'creditor_account.creditor_identifier' => creditor_account&.creditor_identifier,
+        'original_creditor_account.creditor_identifier' => original_creditor_account&.creditor_identifier
+      }
+    end
+
+    def postal_addresses
+      {
+        debtor_address: debtor_address,
+        'creditor_account.address' => creditor_account&.address,
+        'original_creditor_account.address' => original_creditor_account&.address
+      }
+    end
+
+    private
+
+    def earliest_requested_date = Date.current.next
+
+    def validate_creditor_account
+      return if creditor_account.initiating_party_identifiers.empty?
+
+      errors.add(:creditor_account, 'initiating_party_* is ignored: set it on the message account instead')
+    end
+
+    def validate_original_creditor_account
+      original = original_creditor_account
+      unused = UNUSED_ORIGINAL_FIELDS.select { |field| original.public_send(field) }
+
+      errors.add(:original_creditor_account, "cannot hold #{unused.join(', ')}") if unused.any?
+      errors.add(:original_creditor_account, 'must have a name or a creditor_identifier') unless original.name || original.creditor_identifier
+
+      original.valid?
+      ORIGINAL_CREDITOR_FIELDS.select { |field| original.public_send(field) }.each do |field|
+        original.errors.full_messages_for(field).each { |message| errors.add(:original_creditor_account, message) }
+      end
     end
   end
 end

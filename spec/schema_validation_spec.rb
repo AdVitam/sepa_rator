@@ -18,17 +18,76 @@ RSpec.describe SEPA::SchemaValidation do
   end
 
   describe '#validate_final_document!' do
-    it 'keeps the element name and redacts long values' do
+    def error_for(element, value)
       sct = credit_transfer_message(profile: SEPA::Profiles::ISO::SCT_09)
       sct.add_transaction(credit_transfer_transaction)
       document = Nokogiri::XML(sct.to_xml)
-      document.at_xpath('//xmlns:Cdtr/xmlns:Nm').content = 'X' * 200
+      document.at_xpath("//xmlns:CdtTrfTxInf//xmlns:#{element}").content = value
+      validator.send(:validate_final_document!, document, SEPA::Profiles::ISO::SCT_09)
+    rescue SEPA::SchemaValidationError => e
+      e
+    end
 
-      expect { validator.send(:validate_final_document!, document, SEPA::Profiles::ISO::SCT_09) }
-        .to raise_error(SEPA::SchemaValidationError) { |error|
-          expect(error.message).to include("Element 'Nm'", "'[REDACTED]'")
-          expect(error.message).not_to include('X' * 20, 'urn:iso')
-        }
+    it 'names the element and the transaction, and redacts long values, apostrophes included' do
+      ['X' * 20, "#{'X' * 25}' is #{'X' * 25}"].each do |value|
+        error = error_for('IBAN', value)
+
+        expect(error.message).to include('transaction XYZ-1234/123', "Element 'IBAN'", "The value '[REDACTED]' is not accepted")
+        expect(error.message).not_to match(/X{20}|urn:iso/)
+        expect(error.transaction_references).to eq(['XYZ-1234/123'])
+      end
+    end
+
+    it 'names the direct debit at fault' do
+      sdd = build_dd(SEPA::Profiles::ISO::SDD_02) do |message|
+        message.add_transaction(direct_debit_transaction(reference: 'OTHER', requested_date: Date.current + 9))
+        message.add_transaction(direct_debit_transaction(reference: 'GOOD'))
+        message.add_transaction(direct_debit_transaction(reference: 'BAD', agent_lei: SEPA::TestData::LEI))
+      end
+
+      expect { sdd.to_xml }.to raise_error(SEPA::SchemaValidationError, /transaction BAD \(number 3\): /) { |error|
+        expect(error.transaction_references).to eq(['BAD'])
+        expect(sdd.transactions[2].reference).to eq('BAD')
+      }
+    end
+
+    it 'names every transaction of the payment block at fault' do
+      sct = build_ct(SEPA::Profiles::EPC::SCT_03) do |message|
+        message.message_identification = 'MSG'
+        message.add_transaction(credit_transfer_transaction(reference: 'GOOD'))
+        %w[BAD-1 BAD-2].each { |reference| message.add_transaction(credit_transfer_transaction(reference: reference, debtor_agent_instruction: 'x')) }
+      end
+
+      expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError, %r{payment block MSG/2: .*Element 'InstrForDbtrAgt'}) { |error|
+        expect(error.transaction_references).to eq(%w[BAD-1 BAD-2])
+      }
+    end
+
+    it 'names no transaction for an error in the group header' do
+      sct = build_ct(SEPA::Profiles::EPC::SCT_09) { |message| message.add_transaction(credit_transfer_transaction) }
+      sct.initiation_source_name = 'Software'
+
+      expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError) { |error| expect(error.transaction_references).to be_empty }
+    end
+
+    it 'reports the missing identifiers of a custom profile' do
+      nameless = Class.new(SEPA::Builders::Stage) { def call = builder.PmtId }
+      profile = SEPA::Profiles::EPC::SCT_09.with(id: 'test.nameless', transaction_stages: [nameless, *SEPA::Profiles::EPC::SCT_09.transaction_stages.drop(1)])
+      sct = build_ct(profile) { |message| message.add_transaction(credit_transfer_transaction) }
+
+      expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError, /Element 'PmtId': Missing child element/)
+    end
+
+    it 'redacts a long value of a built-in type, reported right after its element' do
+      sct = credit_transfer_message(profile: SEPA::Profiles::ISO::SCT_09)
+      sct.add_transaction(credit_transfer_transaction)
+      sct.creation_date_time = '2026-13-45T99:99:99.123456789+01:00'
+
+      expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError, /Element 'CreDtTm': '\[REDACTED\]' is not a valid value/)
+    end
+
+    it 'keeps short values' do
+      expect(error_for('BICFI', 'invalid').message).to include("The value 'invalid' is not accepted")
     end
   end
 

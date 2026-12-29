@@ -37,7 +37,7 @@ RSpec.describe SEPA::Account do
     end
 
     it 'does not accept invalid value' do
-      expect(SEPA::Account).not_to accept('', 'invalid', for: :bic)
+      expect(SEPA::Account).not_to accept('invalid', for: :bic)
     end
   end
 

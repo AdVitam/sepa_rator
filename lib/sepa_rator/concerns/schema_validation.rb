@@ -1,18 +1,15 @@
 # frozen_string_literal: true
 
-require 'active_support/concern'
-
 module SEPA
   module SchemaValidation
-    extend ActiveSupport::Concern
-
     DEFAULT_SCHEMA_ROOT = File.expand_path('../../schema', __dir__).freeze
     # So missing-schema errors can name the companion gem to install.
     SCHEMA_GEMS = { 'at' => 'sepa_rator-at', 'dk' => 'sepa_rator-dk', 'sps' => 'sepa_rator-sps' }.freeze
-    # Keyed by resolved absolute path so a late-registered root takes
-    # effect immediately.
+    # Keyed by resolved absolute path so a late-registered root takes effect immediately.
     SCHEMA_CACHE = {} # rubocop:disable Style/MutableConstant -- intentional cache
     SCHEMA_CACHE_MUTEX = Mutex.new
+    TRANSACTION = "local-name()='CdtTrfTxInf' or local-name()='DrctDbtTxInf'"
+    private_constant :TRANSACTION
 
     class << self
       def schema_roots
@@ -35,18 +32,37 @@ module SEPA
       validation_errors = xsd.validate(document)
       return if validation_errors.empty?
 
-      sanitized = validation_errors.map { |e| sanitize_schema_error(e.message) }
+      located = validation_errors.map { |error| [faulty_element(document, error), sanitize_schema_error(error.message)] }
+      numbers = document.xpath("//*[#{TRANSACTION}]").each.with_index(1).to_h
+      details = located.map { |element, message| [element_label(element, numbers), message].compact.join(': ') }
       raise SEPA::SchemaValidationError.new(
-        "Incompatible with profile #{profile.id}: #{sanitized.join(', ')}",
-        validation_errors.map(&:message)
+        "Incompatible with profile #{profile.id}: #{details.join(', ')}",
+        validation_errors.map(&:message),
+        transaction_references: located.filter_map(&:first).uniq.flat_map { |element| element.css('PmtId > EndToEndId').map(&:text) }.uniq
       )
     end
 
-    # Values can carry personal data (IBAN, names); element names cannot, and
-    # dropping their namespace keeps them under the redaction threshold.
-    def sanitize_schema_error(message)
-      message.gsub(/\{[^}]*\}/, '').gsub(/'[^']{20,}'/, "'[REDACTED]'")
+    # The transaction, else the payment block. Error paths are positional: `/*/*/*[2]/*[149]/…`.
+    def faulty_element(document, error)
+      node = error.path && document.at_xpath(error.path)
+      node&.at_xpath("ancestor-or-self::*[#{TRANSACTION} or local-name()='PmtInf'][1]")
     end
+
+    def element_label(element, numbers)
+      return unless element
+      return "payment block #{element.at_css('PmtInfId')&.text}" if element.name == 'PmtInf'
+
+      "transaction #{element.at_css('PmtId > EndToEndId')&.text} (number #{numbers[element]})"
+    end
+
+    # Values can carry personal data and apostrophes (hence the greedy `.*`); element names
+    # stay under the redaction threshold without their namespace.
+    def sanitize_schema_error(message)
+      message.gsub(/\{http[^}]*\}|\{urn[^}]*\}/, '')
+             .sub(/(The value |Element '[^']*': )'(.*)'(?= (?:has|is) )/m) { "#{::Regexp.last_match(1)}'#{redact(::Regexp.last_match(2))}'" }
+    end
+
+    def redact(value) = value.length < 20 ? value : '[REDACTED]'
 
     def load_xsd(profile)
       path = resolve_xsd_path(profile)

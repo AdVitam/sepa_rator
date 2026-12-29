@@ -6,11 +6,7 @@ module SEPA
       module Transaction
         class Debtor < Stage
           def call
-            builder.Dbtr do
-              builder.Nm(transaction.name)
-              XmlBuilder.build_postal_address(builder, transaction.debtor_address)
-              XmlBuilder.build_contact_details(builder, transaction.debtor_contact_details)
-            end
+            XmlBuilder.build_party(builder, :Dbtr, transaction.name, transaction.debtor_address, transaction.debtor_contact_details)
           end
         end
       end

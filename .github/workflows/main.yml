@@ -12,16 +12,20 @@ jobs:
       fail-fast: false
       matrix:
         ruby: [ '3.3', '3.4', '4.0', '4.1' ]
-        rails: [ '7.0', '7.1', '8.0', '8.1' ]
+        rails: [ '7.0', '7.1', '7.2', '8.0', '8.1' ]
         exclude:
           - ruby: '4.0'
             rails: '7.0'
           - ruby: '4.0'
             rails: '7.1'
+          - ruby: '4.0'
+            rails: '7.2'
           - ruby: '4.1'
             rails: '7.0'
           - ruby: '4.1'
             rails: '7.1'
+          - ruby: '4.1'
+            rails: '7.2'
 
     name: Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }}
     env:
@@ -57,3 +61,20 @@ jobs:
 
     - name: RSpec
       run: bundle exec rake
+
+  lint:
+    runs-on: ubuntu-latest
+
+    name: RuboCop
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: '3.3'
+        bundler-cache: true # 'bundle install' and cache gems
+
+    - name: RuboCop
+      run: bundle exec rubocop

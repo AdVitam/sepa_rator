@@ -7,7 +7,7 @@ def charset_credit_transfer_xml(profile, country_code: 'DE')
                                  bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN)
   sct.add_transaction(credit_transfer_transaction(
                         name: CHARSET_PERSON, reference: 'Réf-1', remittance_information: 'Café é',
-                        creditor_address: SEPA::CreditorAddress.new(
+                        creditor_address: SEPA::Address.new(
                           country_code: country_code, street_name: 'Hauptstrasse', building_number: '1',
                           town_name: 'Berlin', post_code: '10115'
                         )

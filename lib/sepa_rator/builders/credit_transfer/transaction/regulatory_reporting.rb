@@ -4,26 +4,21 @@ module SEPA
   module Builders
     module CreditTransfer
       module Transaction
-        # RgltryRptg — RegulatoryReporting3 (v3) or RegulatoryReporting10 (v10).
-        # Version is driven by `profile.features.regulatory_reporting_version`.
+        # RegulatoryReporting3 (`:v3`) or RegulatoryReporting10 (`:v10`).
         class RegulatoryReporting < Stage
           def call
-            return unless transaction.regulatory_reportings
-
-            version = profile.features.regulatory_reporting_version
-
-            transaction.regulatory_reportings.each do |reporting|
+            transaction.regulatory_reportings&.each do |reporting|
               builder.RgltryRptg do
                 builder.DbtCdtRptgInd(reporting[:indicator]) if reporting[:indicator]
                 build_authority(reporting[:authority])
-                reporting[:details]&.each do |detail|
-                  builder.Dtls { build_detail(detail, version) }
-                end
+                reporting[:details]&.each { |detail| builder.Dtls { build_detail(detail) } }
               end
             end
           end
 
           private
+
+          def v10? = profile.features.regulatory_reporting_version == :v10
 
           def build_authority(authority)
             return unless authority
@@ -34,50 +29,31 @@ module SEPA
             end
           end
 
-          def build_detail(detail, version)
-            # XSD sequence: Tp → Dt → Ctry → Cd/RptgCd → Amt → Inf
-            build_detail_type(detail, version)
+          # XSD order: Tp → Dt → Ctry → Cd/RptgCd → Amt → Inf
+          def build_detail(detail)
+            build_type(detail)
             builder.Dt(detail[:date].iso8601) if detail[:date]
             builder.Ctry(detail[:country]) if detail[:country]
-            builder.__send__(code_tag_for(version), detail[:code]) if detail[:code]
-            build_detail_amount(detail[:amount])
-            Array(detail[:information]).each { |inf| builder.Inf(inf) }
+            builder.__send__(v10? ? :RptgCd : :Cd, detail[:code]) if detail[:code]
+            build_amount(detail[:amount])
+            Array(detail[:information]).each { |information| builder.Inf(information) }
           end
 
-          def code_tag_for(version)
-            case version
-            when :v10 then :RptgCd
-            when :v3 then :Cd
-            else raise ArgumentError, "Unknown regulatory_reporting_version: #{version.inspect}"
+          # `Prtry` only exists in v10: the v3 schemas reject it.
+          def build_type(detail)
+            if detail[:type_proprietary]
+              builder.Tp { builder.Prtry(detail[:type_proprietary]) }
+            elsif detail[:type]
+              v10? ? builder.Tp { builder.Cd(detail[:type]) } : builder.Tp(detail[:type])
             end
           end
 
-          def build_detail_type(detail, version)
-            return unless detail[:type] || detail[:type_proprietary]
-
-            case version
-            when :v10
-              builder.Tp do
-                detail[:type_proprietary] ? builder.Prtry(detail[:type_proprietary]) : builder.Cd(detail[:type])
-              end
-            when :v3
-              # `type_proprietary` is rejected upstream by
-              # CreditTransferTransaction#regulatory_reportings_compatible?.
-              builder.Tp(detail[:type]) if detail[:type]
-            else
-              raise ArgumentError, "Unknown regulatory_reporting_version: #{version.inspect}"
-            end
-          end
-
-          # ActiveOrHistoricCurrencyAndAmount allows up to 5 fractional digits
-          # (unlike payment amounts at 2).
-          def build_detail_amount(amount)
+          def build_amount(amount)
             return unless amount
 
-            decimal = BigDecimal(amount[:value].to_s).truncate(5)
-            frac_digits = [decimal.to_s('F').split('.').last&.length.to_i, 2].max
-            value = format("%.#{frac_digits}f", decimal)
-            builder.Amt(value, Ccy: amount[:currency])
+            value = amount[:value]
+            value = value.round(5) if value.is_a?(Float) # binary noise: 0.1 + 0.2
+            builder.Amt(XmlBuilder.format_amount(value), Ccy: amount[:currency])
           end
         end
       end

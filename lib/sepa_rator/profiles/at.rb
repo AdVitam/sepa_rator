@@ -5,56 +5,33 @@ module SEPA
     # Vendored PSA XSDs keep the ISO namespace banks require, not STUZZA's, and drop
     # XSD 1.1 asserts libxml2 cannot load. v13/v12 have no PSA subset: plain ISO.
     module AT
-      VALIDATORS = [Validators::MinAmount].freeze
+      ISO_FEATURES = { charset: Charset::AT }.freeze
+      PSA_FEATURES = { charset: Charset::AT, exclusive_initiating_party: true }.freeze
+      SINGLE_PARTY = [Rules::SingleInitiatingParty.new].freeze
 
-      FEATURES = {
-        charset: Charset::AT,
-        min_amount: BigDecimal('0.01'),
-        requires_structured_address: true
-      }.freeze
-
-      # PSA credit transfer schemas drop these; `remove` is a no-op for direct debit profiles.
-      UNSUPPORTED_CT_CAPABILITIES = %i[txn_instruction_for_debtor_agent instructions_for_creditor_agent regulatory_reporting].freeze
-
-      SUBSET = {
-        features: FEATURES.merge(exclusive_initiating_party: true),
-        validators: VALIDATORS,
-        capabilities: { remove: %i[contact_details agent_lei account_address] + UNSUPPORTED_CT_CAPABILITIES }
-      }.freeze
-
-      # PSA v03/v02 PostalAddress6 only supports Ctry + AdrLine.
-      LEGACY_SUBSET = {
-        features: { charset: Charset::AT, min_amount: BigDecimal('0.01'), exclusive_initiating_party: true },
-        validators: VALIDATORS,
-        capabilities: { remove: %i[contact_details structured_address] + UNSUPPORTED_CT_CAPABILITIES }
-      }.freeze
-
-      # ─── SEPA Credit Transfer ────────────────────────────────────────────
-
+      # The PSA v03/v02 PostalAddress6 only holds Ctry + AdrLine.
       SCT_03 = ProfileRegistry.register(
-        EPC::SCT_03.with(id: 'at.sct.03', xsd_path: 'at/pain.001.001.03.at.004.xsd', **LEGACY_SUBSET)
+        EPC::SCT_03.with(id: 'at.sct.03', xsd_path: 'at/pain.001.001.03.at.004.xsd', features: PSA_FEATURES,
+                         validators: Rules::SEPA_TRANSFER + SINGLE_PARTY)
       )
-
       SCT_09 = ProfileRegistry.register(
-        EPC::SCT_09.with(id: 'at.sct.09', xsd_path: 'at/pain.001.001.09.at.005.xsd', **SUBSET)
+        EPC::SCT_09.with(id: 'at.sct.09', xsd_path: 'at/pain.001.001.09.at.005.xsd', features: PSA_FEATURES,
+                         validators: Rules::SEPA_TRANSFER_WITH_TOWN + SINGLE_PARTY)
       )
-
       SCT_13 = ProfileRegistry.register(
-        EPC::SCT_13.with(id: 'at.sct.13', features: FEATURES, validators: VALIDATORS)
+        EPC::SCT_13.with(id: 'at.sct.13', features: ISO_FEATURES, validators: Rules::SEPA_TRANSFER_WITH_TOWN)
       )
-
-      # ─── SEPA Direct Debit ───────────────────────────────────────────────
 
       SDD_02 = ProfileRegistry.register(
-        EPC::SDD_02.with(id: 'at.sdd.02', xsd_path: 'at/pain.008.001.02.at.004.xsd', **LEGACY_SUBSET)
+        EPC::SDD_02.with(id: 'at.sdd.02', xsd_path: 'at/pain.008.001.02.at.004.xsd', features: PSA_FEATURES,
+                         validators: Rules::SEPA_COLLECTION + SINGLE_PARTY)
       )
-
       SDD_08 = ProfileRegistry.register(
-        EPC::SDD_08.with(id: 'at.sdd.08', xsd_path: 'at/pain.008.001.08.at.004.xsd', **SUBSET)
+        EPC::SDD_08.with(id: 'at.sdd.08', xsd_path: 'at/pain.008.001.08.at.004.xsd', features: PSA_FEATURES,
+                         validators: Rules::SEPA_COLLECTION_WITH_TOWN + SINGLE_PARTY)
       )
-
       SDD_12 = ProfileRegistry.register(
-        EPC::SDD_12.with(id: 'at.sdd.12', features: FEATURES, validators: VALIDATORS)
+        EPC::SDD_12.with(id: 'at.sdd.12', features: ISO_FEATURES, validators: Rules::SEPA_COLLECTION_WITH_TOWN)
       )
     end
   end

@@ -4,21 +4,87 @@ Successor to [salesking/sepa_king](https://github.com/salesking/sepa_king) (unma
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-29
+
+See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
+
+### Added
+
+- Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland; DK profiles refuse to mix them with ordinary transfers in one message
+- `clearing_id` (`ClrSysMmbId`) in ISO profiles and SPS credit transfers; SPS requires a CH or LI IBAN, and reads the debtor's from it when there is no BIC
+- SPS rules (guide 2026): QR-IBAN with a checked `QRR` reference, checked creditor references, SEPA and domestic payments, instant payments in CHF
+- Greek, Bulgarian and typographic characters are transliterated instead of lost
+- Hybrid addresses: town and country with up to two address lines
+- SEPA countries `AL`, `GG`, `GI`, `IM`, `JE`, `MD`, `ME`, `MK` and `RS`
+- Dates can be a `Date`, `Time`, `DateTime` or `YYYY-MM-DD` string
+- `SEPA::SchemaValidationError#transaction_references` names the transactions at fault, or those of the payment block at fault, and its message gives the number of the transaction
+- CI: Ruby 4.1, Rails 7.2 and RuboCop
+
 ### Changed
 
-- Minimum Ruby version: 3.3 (was 3.2, end of life)
-- Add Ruby 4.1 to CI test matrix (Rails 8.0 and 8.1)
-- **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written as `OrgnlDbtrAcct/Id/Othr/Id` (current EPC rulebook) instead of `OrgnlDbtrAgt/FinInstnId/Othr/Id`; the EPC AOS profiles (`iso.pain.008.002.02`, `iso.pain.008.003.02`) keep the legacy location
-- **BREAKING**: combining `same_mandate_new_debtor_agent` with `original_debtor_account` raises `SEPA::ValidationError`
-- `initiation_source_name` on a profile without the capability raises the standard "requires capability :initiation_source" message
-- Bump development dependencies: rubocop 1.93.0, rubocop-performance 1.27.0, rubocop-rspec 3.11.0, simplecov 1.3.2
+- **BREAKING**: Ruby 3.3 and Nokogiri 1.17 are the minimum versions; companion gems require `sepa_rator ~> 3.0`
+- **BREAKING**: `:latest` is `:v09` for credit transfers and `:v08` for direct debits; `:v13` and `:v12` must be asked for
+- **BREAKING**: `:de`, `:at` and `:ch` (credit transfers) without `version:` need their companion gem
+- **BREAKING**: `requested_date` defaults to today (credit transfer) or tomorrow (direct debit); 1999-01-01 is refused
+- **BREAKING**: unknown visible characters become `.` instead of being removed
+- **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles, mandate references included
+- **BREAKING**: structured and hybrid addresses require a town, and an address needs more than a country
+- **BREAKING**: `message_identification` refuses `|`, `creation_date_time` requires a full ISO 8601 date and time
+- **BREAKING**: values that were ignored are refused: `initiation_source_provider` without a name, a reference type or issuer without reference, unknown keys in nested hashes, account fields of `original_creditor_account`
+- **BREAKING**: transactions are frozen by `add_transaction`, `transactions` and `grouped_transactions` are frozen collections, texts are frozen strings
+- **BREAKING**: a text the character set empties, or leaves without any of its letters and digits, is refused
+- **BREAKING**: a field missing from the schema raises `SEPA::SchemaValidationError` in `to_xml`, no longer `SEPA::ValidationError`
+- **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written in `OrgnlDbtrAcct` (current EPC rulebook), except in `iso.pain.008.002.02` and `iso.pain.008.003.02`
+- **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
+- **BREAKING**: `same_mandate_new_debtor_agent` refuses anything but `true`, `false` and `nil`
+- **BREAKING**: SPS profiles refuse a QR-IBAN without `QRR` reference or as the debtor account, `QRR` in a SEPA payment and any reference type other than `QRR` and `SCOR`, and invalid `SCOR` references in domestic payments
+- **BREAKING**: SPS profiles refuse the `SEPA` service level in CHF
+- **BREAKING**: SPS profiles require the `bic` of a foreign creditor, except in a SEPA payment
+- **BREAKING**: the account is checked against the profile in `to_xml`, no longer in `new`
+- **BREAKING**: profile validators receive each transaction, frozen, in `add_transaction`, then the message in `to_xml`; `Profile#with` replaces `validators` and stages instead of merging them
+- **BREAKING**: an explicit `service_level: nil` is kept in EUR instead of becoming `SEPA`; SEPA profiles refuse it
+- **BREAKING**: a blank text is left out of the file instead of being refused; blank codes, references and dates are still refused
+- **BREAKING**: a boolean, a collection or an object given as a text is refused instead of being written in its Ruby form or ignored
+- **BREAKING**: credit transfers refuse the `agent_lei` of the creditor's bank without its `bic`, except in ISO and SPS profiles
+- **BREAKING**: direct debits refuse an `address` or `agent_lei` of the message account that no payment block writes
+- **BREAKING**: SPS direct debits follow the EPC guide: its character set, and addresses made of address lines only are accepted
+- **BREAKING**: direct debits write the creditor identifier in `InitgPty` only without an `initiating_party_*` (EPC guide), and never in CFONB profiles (CFONB guide), as in the AT PSA profiles already
+- **BREAKING**: a lowercase `structured_remittance_reference_type` is refused
+- **BREAKING**: a message can no longer be copied with `dup` or `clone`, both would have sent the same payments
+- **BREAKING**: `NestedModelValidator` is now `SEPA::NestedModelValidator`
+- `valid?` on a message also checks the rules of the profile
+- The 999,999,999.99 limit applies to SEPA payments only
+- XML generation is faster, and its cost is linear in the number of payment blocks
+- Documentation rewritten
+
+### Removed
+
+- **BREAKING**: profile `capabilities`, `supports?`, `accepts?`, `accept_transaction`, `extras`, `aliases:`, `ProfileFeatures#merge` and `#[]`, `Builders::Context#group`, the `family:` argument of `set_country_default` and the `min_amount`, `requires_bic`, `instr_for_cdtr_agt_code_type` and address features; the XSD and `SEPA::Rules` replace them
+- **BREAKING**: `SEPA::BICValidator::V03_REGEX` and `V09_REGEX`, replaced by `REGEX`
+- **BREAKING**: builders duplicated between credit transfers and direct debits, replaced by `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction`
+- **BREAKING**: `SEPA::DebtorAddress` and `SEPA::CreditorAddress`, replaced by `SEPA::Address`
+- **BREAKING**: undocumented helpers `Address#lines_only?`, `#structured?` and `#uses_address_lines?`, `Transaction::DEFAULT_REQUESTED_DATE`, `SEPA::StageList` and `SEPA::Validators`
+- **BREAKING**: the unused schema `pain.008.001.02.chsdd.02.xsd` of `sepa_rator-sps`
 
 ### Fixed
 
-- AT PSA (`at.sct.03`, `at.sct.09`) and DK GBIC (`dk.sct.03.gbic3`, `dk.sct.09.gbic5`) credit transfer profiles no longer declare `:txn_instruction_for_debtor_agent`, `:instructions_for_creditor_agent` and `:regulatory_reporting`, absent from their XSD; `dk.sct.09.gbic5` also drops `:uetr` and `:pmtinf_debtor_agent_instruction`, `dk.sdd.08.gbic5` drops `:uetr`. Using them raises `SEPA::ValidationError` instead of failing XSD validation
-- `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation (GBIC3 only allows a BIC in `OrgnlDbtrAgt`)
-- SMNDA was silently dropped when `original_debtor_account` was also set
-- DOCUMENTATION: address and contact detail tables list the per-version availability and limits (PostalAddress6/24/27, ContactDetails2/Contact4/Contact13)
+- `QRR` and other proprietary reference types are written in `Prtry`
+- Large amounts are written exactly instead of being rounded through a float
+- CFONB profiles accept addresses made of address lines only
+- SPS credit transfers without a debtor BIC are valid
+- Your bank, or the debtor's in a direct debit, is also written as `NOTPROVIDED` when only its LEI is known, as the EPC requires
+- Umlauts in decomposed Unicode are kept where the profile allows them
+- Binary strings are read as UTF-8, invalid bytes become `.` instead of being removed
+- A `Hash` or an object of the wrong class given as an address, contact or account raises `SEPA::ValidationError` instead of `NoMethodError`
+- **BREAKING**: payments in different currencies no longer share a payment block
+- A transaction to which a custom validator adds an error is refused instead of being paid
+- `batch_id` finds a reference the character set changed
+- Identical `creditor_account` objects share one payment block
+- Changing the string given as `message_identification` or `creation_date_time` no longer changes the message
+- Values dropped without an error are now written or refused, `original_creditor_account` included
+- `original_creditor_account` can be combined with `original_debtor_account` or SMNDA
+- `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation
+- `dk.sdd.02.gbic3` and the old EPC direct debit schemas accept `initiating_party_bic`
 
 ## [2.2.0] - 2026-11-25
 

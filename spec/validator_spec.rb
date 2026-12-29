@@ -126,6 +126,9 @@ RSpec.describe SEPA::CreditorIdentifierValidator do
       'xxx',
       'DE98ZZZ099999999990',
       'DE98---09999999999',
+      'DE99ZZZ09999999999',
+      'NL54ZZZ091734220000',
+      'DE98ZZZ9999999999',
       for: %i[creditor_identifier crid]
     )
   end

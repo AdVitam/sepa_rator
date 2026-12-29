@@ -3,12 +3,6 @@
 require 'spec_helper'
 
 RSpec.describe SEPA::DirectDebitTransaction do
-  let(:sdd_02) { SEPA::Profiles::ISO::SDD_02 }
-  let(:sdd_08) { SEPA::Profiles::ISO::SDD_08 }
-  let(:sdd_12) { SEPA::Profiles::ISO::SDD_12 }
-  let(:sdd_epc_002_02) { SEPA::Profiles::ISO::SDD_EPC_002_02 }
-  let(:sdd_epc_003_02) { SEPA::Profiles::ISO::SDD_EPC_003_02 }
-
   describe :initialize do
     it 'creates a valid transaction' do
       expect(
@@ -24,115 +18,15 @@ RSpec.describe SEPA::DirectDebitTransaction do
     end
   end
 
-  describe :compatible_with? do
-    context 'for iso.pain.008.003.02' do
-      it 'succeeds' do
-        expect(SEPA::DirectDebitTransaction.new({})).to be_compatible_with(sdd_epc_003_02)
-      end
-
-      it 'fails for non-EUR currency' do
-        expect(SEPA::DirectDebitTransaction.new(currency: 'CHF')).not_to be_compatible_with(sdd_epc_003_02)
-      end
-
-      it 'rejects RPRE sequence type' do
-        expect(SEPA::DirectDebitTransaction.new(sequence_type: 'RPRE')).not_to be_compatible_with(sdd_epc_003_02)
-      end
-    end
-
-    context 'for iso.pain.008.002.02' do
-      it 'succeeds for valid attributes' do
-        expect(SEPA::DirectDebitTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, local_instrument: 'CORE'))
-          .to be_compatible_with(sdd_epc_002_02)
-      end
-
-      it 'fails without BIC' do
-        expect(SEPA::DirectDebitTransaction.new(bic: nil)).not_to be_compatible_with(sdd_epc_002_02)
-      end
-
-      it 'fails for COR1 local instrument' do
-        expect(SEPA::DirectDebitTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, local_instrument: 'COR1'))
-          .not_to be_compatible_with(sdd_epc_002_02)
-      end
-
-      it 'fails for non-EUR currency' do
-        expect(SEPA::DirectDebitTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, currency: 'CHF'))
-          .not_to be_compatible_with(sdd_epc_002_02)
-      end
-
-      it 'rejects RPRE sequence type' do
-        expect(SEPA::DirectDebitTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, local_instrument: 'CORE',
-                                                sequence_type: 'RPRE')).not_to be_compatible_with(sdd_epc_002_02)
-      end
-    end
-
-    context 'for iso.pain.008.001.02' do
-      it 'succeeds for valid attributes' do
-        expect(SEPA::DirectDebitTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, currency: 'CHF'))
-          .to be_compatible_with(sdd_02)
-      end
-
-      it 'rejects RPRE sequence type' do
-        expect(SEPA::DirectDebitTransaction.new(sequence_type: 'RPRE')).not_to be_compatible_with(sdd_02)
-      end
-    end
-
-    context 'for iso.pain.008.001.08' do
-      it 'succeeds for valid attributes' do
-        expect(SEPA::DirectDebitTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, currency: 'CHF'))
-          .to be_compatible_with(sdd_08)
-        expect(SEPA::DirectDebitTransaction.new(bic: nil)).to be_compatible_with(sdd_08)
-      end
-
-      it 'accepts RPRE sequence type' do
-        expect(SEPA::DirectDebitTransaction.new(sequence_type: 'RPRE')).to be_compatible_with(sdd_08)
-      end
-
-      it 'accepts UETR' do
-        expect(SEPA::DirectDebitTransaction.new(uetr: '550e8400-e29b-41d4-a716-446655440000'))
-          .to be_compatible_with(sdd_08)
-      end
-    end
-
-    context 'for iso.pain.008.001.12' do
-      it 'succeeds for valid attributes' do
-        expect(SEPA::DirectDebitTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, currency: 'CHF'))
-          .to be_compatible_with(sdd_12)
-        expect(SEPA::DirectDebitTransaction.new(bic: nil)).to be_compatible_with(sdd_12)
-      end
-
-      it 'accepts RPRE sequence type' do
-        expect(SEPA::DirectDebitTransaction.new(sequence_type: 'RPRE')).to be_compatible_with(sdd_12)
-      end
-
-      it 'accepts UETR' do
-        expect(SEPA::DirectDebitTransaction.new(uetr: '550e8400-e29b-41d4-a716-446655440000'))
-          .to be_compatible_with(sdd_12)
-      end
-    end
-
-    context 'UETR schema compatibility' do
-      it 'rejects UETR for iso.pain.008.001.02' do
-        expect(SEPA::DirectDebitTransaction.new(uetr: '550e8400-e29b-41d4-a716-446655440000'))
-          .not_to be_compatible_with(sdd_02)
-      end
-
-      it 'rejects UETR for iso.pain.008.002.02' do
-        expect(SEPA::DirectDebitTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, local_instrument: 'CORE',
-                                                uetr: '550e8400-e29b-41d4-a716-446655440000'))
-          .not_to be_compatible_with(sdd_epc_002_02)
-      end
-    end
-  end
-
   context 'Debtor Address' do
     it 'accepts valid address_line' do
-      expect(SEPA::DirectDebitTransaction).to accept(SEPA::DebtorAddress.new(
+      expect(SEPA::DirectDebitTransaction).to accept(SEPA::Address.new(
                                                        country_code: 'CH', address_line1: 'Musterstrasse 123', address_line2: '1234 Musterstadt'
                                                      ), for: :debtor_address)
     end
 
     it 'accepts valid structured address' do
-      expect(SEPA::DirectDebitTransaction).to accept(SEPA::DebtorAddress.new(
+      expect(SEPA::DirectDebitTransaction).to accept(SEPA::Address.new(
                                                        country_code: 'CH', street_name: 'Mustergasse', building_number: '123',
                                                        post_code: '1234', town_name: 'Musterstadt'
                                                      ), for: :debtor_address)
@@ -148,6 +42,59 @@ RSpec.describe SEPA::DirectDebitTransaction do
 
       expect(transaction).not_to be_valid
       expect(transaction.errors[:creditor_account]).not_to be_empty
+    end
+
+    it 'refuses initiating party identifiers, which belong to the message account' do
+      { initiating_party_bic: SEPA::TestData::DEBTOR_BIC, initiating_party_lei: SEPA::TestData::LEI }.each do |field, value|
+        account = SEPA::CreditorAccount.new(name: 'Creditor', iban: SEPA::TestData::DEBTOR_IBAN,
+                                            creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER, field => value)
+        transaction = SEPA::DirectDebitTransaction.new(creditor_account: account)
+
+        expect(transaction.errors_on(:creditor_account)).to eq(['initiating_party_* is ignored: set it on the message account instead'])
+      end
+    end
+  end
+
+  context 'Original Creditor Account' do
+    def original(attributes) = SEPA::CreditorAccount.new(attributes)
+
+    it 'accepts a name, a creditor identifier or both' do
+      identifier = SEPA::TestData::CREDITOR_IDENTIFIER
+      expect(SEPA::DirectDebitTransaction).to accept(nil, original(name: 'Former'), original(creditor_identifier: identifier),
+                                                     original(name: 'Former', creditor_identifier: identifier), for: :original_creditor_account)
+    end
+
+    it 'does not accept an empty account or an invalid creditor identifier' do
+      expect(SEPA::DirectDebitTransaction).not_to accept(original({}), original(name: '', creditor_identifier: ' '),
+                                                         original(name: 'Former', creditor_identifier: 'invalid'), original(name: 'x' * 71), for: :original_creditor_account)
+    end
+  end
+
+  context 'Original Creditor Account with fields the amendment cannot hold' do
+    it 'names them' do
+      account = SEPA::CreditorAccount.new(name: 'Former', iban: SEPA::TestData::DEBTOR_IBAN, initiating_party_bic: SEPA::TestData::DEBTOR_BIC)
+
+      expect(SEPA::DirectDebitTransaction.new(original_creditor_account: account).errors_on(:original_creditor_account))
+        .to eq(['cannot hold iban, initiating_party_bic'])
+    end
+
+    { iban: SEPA::TestData::DEBTOR_IBAN, bic: SEPA::TestData::DEBTOR_BIC, agent_lei: SEPA::TestData::LEI, clearing_id: '99001',
+      initiating_party_bic: SEPA::TestData::DEBTOR_BIC, initiating_party_lei: SEPA::TestData::LEI }.each do |field, value|
+      it "refuses #{field}" do
+        account = SEPA::CreditorAccount.new(name: 'Former', field => value)
+
+        expect(SEPA::DirectDebitTransaction.new(original_creditor_account: account).errors_on(:original_creditor_account)).to eq(["cannot hold #{field}"])
+      end
+    end
+  end
+
+  context 'Original Creditor Account with an address or contact' do
+    it 'validates them' do
+      account = SEPA::CreditorAccount.new(name: 'Former', address: SEPA::Address.new(town_name: 'Berlin'),
+                                          contact_details: SEPA::ContactDetails.new(other_contacts: [{ channel_type: 'CHAT', foo: 1 }]))
+
+      expect(SEPA::DirectDebitTransaction.new(original_creditor_account: account).errors_on(:original_creditor_account))
+        .to contain_exactly(/Country code is invalid/, /unknown keys: foo/)
     end
   end
 
@@ -170,7 +117,7 @@ RSpec.describe SEPA::DirectDebitTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::DirectDebitTransaction).not_to accept('', 'INVALID', 'slev', for: :charge_bearer)
+      expect(SEPA::DirectDebitTransaction).not_to accept('INVALID', 'slev', for: :charge_bearer)
     end
   end
 
@@ -180,7 +127,7 @@ RSpec.describe SEPA::DirectDebitTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::DirectDebitTransaction).not_to accept('', 'X' * 36, '!@#$%', for: :original_mandate_id)
+      expect(SEPA::DirectDebitTransaction).not_to accept('X' * 36, '!@#$%', for: :original_mandate_id)
     end
   end
 
@@ -190,7 +137,7 @@ RSpec.describe SEPA::DirectDebitTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::DirectDebitTransaction).not_to accept('', 'LOW', 'high', for: :instruction_priority)
+      expect(SEPA::DirectDebitTransaction).not_to accept('LOW', 'high', for: :instruction_priority)
     end
   end
 
@@ -198,11 +145,11 @@ RSpec.describe SEPA::DirectDebitTransaction do
     around { |example| travel_to(Time.new(2025, 6, 15, 12, 0, 0)) { example.run } }
 
     it 'accepts valid value' do
-      expect(SEPA::DirectDebitTransaction).to accept(Date.today, Date.today - 1, for: :mandate_date_of_signature)
+      expect(SEPA::DirectDebitTransaction).to accept(Date.today, Date.today - 1, '2010-12-01', Time.now, for: :mandate_date_of_signature)
     end
 
     it 'does not accept invalid value' do
-      expect(SEPA::DirectDebitTransaction).not_to accept(nil, '2010-12-01', Date.today + 1,
+      expect(SEPA::DirectDebitTransaction).not_to accept(nil, '', '2010-13-01', 'invalid', Date.today + 1,
                                                          for: :mandate_date_of_signature)
     end
   end
@@ -213,7 +160,7 @@ RSpec.describe SEPA::DirectDebitTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::DirectDebitTransaction).not_to accept('', 'X' * 5, for: :purpose_code)
+      expect(SEPA::DirectDebitTransaction).not_to accept('X' * 5, for: :purpose_code)
     end
   end
 
@@ -223,7 +170,7 @@ RSpec.describe SEPA::DirectDebitTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::DirectDebitTransaction).not_to accept('', 'X' * 71, for: :ultimate_debtor_name)
+      expect(SEPA::DirectDebitTransaction).not_to accept('X' * 71, for: :ultimate_debtor_name)
     end
   end
 
@@ -233,7 +180,7 @@ RSpec.describe SEPA::DirectDebitTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::DirectDebitTransaction).not_to accept('', 'X' * 71, for: :ultimate_creditor_name)
+      expect(SEPA::DirectDebitTransaction).not_to accept('X' * 71, for: :ultimate_creditor_name)
     end
   end
 
@@ -241,13 +188,15 @@ RSpec.describe SEPA::DirectDebitTransaction do
     around { |example| travel_to(Time.new(2025, 6, 15, 12, 0, 0)) { example.run } }
 
     it 'allows valid value' do
-      expect(SEPA::DirectDebitTransaction).to accept(nil, Date.new(1999, 1, 1), Date.today.next, Date.today + 2,
-                                                     for: :requested_date)
+      expect(SEPA::DirectDebitTransaction).to accept(nil, Date.today.next, '2025-06-16', for: :requested_date)
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::DirectDebitTransaction).not_to accept(Date.new(1995, 12, 21), Date.today - 1, Date.today,
-                                                         for: :requested_date)
+      expect(SEPA::DirectDebitTransaction).not_to accept(Date.new(1999, 1, 1), Date.today, 'tomorrow', for: :requested_date)
+    end
+
+    it 'defaults to tomorrow' do
+      expect(SEPA::DirectDebitTransaction.new.requested_date).to eq(Date.new(2025, 6, 16))
     end
   end
 
@@ -259,6 +208,11 @@ RSpec.describe SEPA::DirectDebitTransaction do
                                             ))
       expect(tx).not_to be_valid
       expect(tx.errors[:same_mandate_new_debtor_agent]).to include('cannot be combined with original_debtor_account')
+    end
+
+    it 'accepts only a boolean' do
+      expect(SEPA::DirectDebitTransaction).to accept(nil, true, false, for: :same_mandate_new_debtor_agent)
+      expect(SEPA::DirectDebitTransaction).not_to accept('', 'false', for: :same_mandate_new_debtor_agent)
     end
 
     it 'accepts either one alone' do
@@ -294,25 +248,6 @@ RSpec.describe SEPA::DirectDebitTransaction do
         debtor_contact_details: SEPA::ContactDetails.new(name_prefix: 'INVALID')
       )
       expect(txn.errors_on(:debtor_contact_details)).not_to be_empty
-    end
-  end
-
-  describe 'compatible_with? with LEI' do
-    it 'rejects LEI for iso.pain.008.001.02' do
-      expect(SEPA::DirectDebitTransaction.new(agent_lei: SEPA::TestData::LEI)).not_to be_compatible_with(sdd_02)
-    end
-
-    it 'rejects LEI for iso.pain.008.002.02' do
-      expect(SEPA::DirectDebitTransaction.new(bic: SEPA::TestData::DD_TX_ALT_BIC, local_instrument: 'CORE',
-                                              agent_lei: SEPA::TestData::LEI)).not_to be_compatible_with(sdd_epc_002_02)
-    end
-
-    it 'accepts LEI for iso.pain.008.001.08' do
-      expect(SEPA::DirectDebitTransaction.new(agent_lei: SEPA::TestData::LEI)).to be_compatible_with(sdd_08)
-    end
-
-    it 'accepts LEI for iso.pain.008.001.12' do
-      expect(SEPA::DirectDebitTransaction.new(agent_lei: SEPA::TestData::LEI)).to be_compatible_with(sdd_12)
     end
   end
 end

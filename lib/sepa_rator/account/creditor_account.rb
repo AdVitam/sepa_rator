@@ -2,22 +2,16 @@
 
 module SEPA
   class CreditorAccount < Account
-    attr_accessor :creditor_identifier, :initiating_party_lei, :initiating_party_bic
+    convert :creditor_identifier, to: :code
 
     validates_with CreditorIdentifierValidator, message: 'is invalid'
-    validates_with LEIValidator, field_name: :initiating_party_lei, message: 'is invalid'
-    validates_with BICValidator, field_name: :initiating_party_bic, message: 'is invalid'
 
-    requires_capabilities initiating_party_lei: :lei
-
+    # The EPC allows one identifier. Spanish banks require this one (AEB guide), in addition to `CdtrSchmeId`.
     def initiating_party_id(builder, profile)
-      # Exclusive `InitgPty` allows a single `OrgId` child; the creditor
-      # identifier still reaches the bank through `CdtrSchmeId`.
-      identifier = creditor_identifier unless profile.features.exclusive_initiating_party
-      build_organisation_id(builder, identifier, profile,
-                            lei: initiating_party_lei, org_bic: initiating_party_bic)
+      identifier = creditor_identifier if initiating_party_identifiers.empty? && profile.features.creditor_id_in_initiating_party
+      build_organisation_id(builder, profile, identifier)
     end
 
-    def initiating_party_identifiers = [initiating_party_bic, initiating_party_lei].compact
+    def references = { creditor_identifier: creditor_identifier }
   end
 end
