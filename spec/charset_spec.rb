@@ -27,7 +27,7 @@ RSpec.describe SEPA::Charset do
       expect(charset.identifier("abc-ABC-0123- ':?,-(+.)/")).to eq("abc-ABC-0123- ':?,-(+.)/")
       expect(charset.identifier('Réf_é ü&;№')).to eq('Ref-e u+,.')
       expect(charset.identifier('Щ–θ')).to eq('SHT-th')
-      expect(charset.identifier('«»')).to be_nil
+      expect(charset.identifier('«»')).to eq('')
       expect(charset.identifier(nil)).to be_nil
     end
   end
@@ -45,9 +45,9 @@ RSpec.describe SEPA::Charset do
       expect(described_class.sanitize("abc-ABC-0123- ':?,-(+.)/")).to eq("abc-ABC-0123- ':?,-(+.)/")
     end
 
-    it 'turns blank text into nil' do
-      expect(described_class.sanitize('')).to be_nil
-      expect(described_class.sanitize(" \n\t\x00 ")).to be_nil
+    it 'empties a blank text' do
+      expect(described_class.sanitize('')).to eq('')
+      expect(described_class.sanitize(" \n\t\x00 ")).to eq('')
     end
 
     it 'keeps any Unicode text' do
@@ -62,10 +62,18 @@ RSpec.describe SEPA::Charset do
       expect(described_class.sanitize("test\x00in\x01jection")).to eq('testinjection')
     end
 
-    it 'removes invalid UTF-8 bytes' do
+    it 'reads a binary string as UTF-8' do
+      expect(described_class.sanitize('Müller'.b)).to eq('Müller')
+    end
+
+    it 'removes the noncharacters XML forbids' do
+      expect(described_class.sanitize("a\uFFFEb\uFFFF")).to eq('ab')
+    end
+
+    it 'replaces invalid UTF-8 bytes with a dot' do
       result = described_class.sanitize((+"abc\xFF").force_encoding('UTF-8'))
 
-      expect(result).to eq('abc')
+      expect(result).to eq('abc.')
       expect(result).to be_valid_encoding
       expect(result.encoding).to eq(Encoding::UTF_8)
     end
@@ -104,7 +112,7 @@ RSpec.describe SEPA::Charset do
     it 'sanitizes like Charset.sanitize' do
       expect(charset.text("one\ntwo\x00")).to eq('one two')
       expect(charset.identifier("Réf_é\n1")).to eq('Réf_é 1')
-      expect(charset.text(" \n")).to be_nil
+      expect(charset.text(" \n")).to eq('')
       expect(charset.identifier(nil)).to be_nil
     end
   end
@@ -152,9 +160,9 @@ RSpec.describe SEPA::Charset do
       "a\u200Db\u200Bc\uFEFFd\u00ADe\u0085f" => 'abcdef',
       "\u0301a x\u0333 ❤\uFE0F" => 'a x .',
       # Blank results
-      '«»' => nil,
-      "\u200B" => nil,
-      "\u00A0\u202F" => nil,
+      '«»' => '',
+      "\u200B" => '',
+      "\u00A0\u202F" => '',
       nil => nil,
       # Sanitized first
       "one\ntwo\n" => 'one two',

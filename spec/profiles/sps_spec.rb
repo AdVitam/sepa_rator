@@ -73,6 +73,11 @@ RSpec.describe SEPA::Profiles::SPS do
         .to raise_error(SEPA::ValidationError, /not allowed in a SEPA payment/)
     end
 
+    it 'covers the bank codes 30000 to 31999, Liechtenstein included' do
+      ibans = { 'CH30000' => true, 'CH31999' => true, 'LI30808' => true, 'CH29999' => false, 'CH32000' => false, 'DE30000' => false }
+      ibans.each { |code, expected| expect(SEPA::Rules::Swiss.qr_iban?("#{code[0, 2]}00#{code[2..]}000000000000")).to be(expected) }
+    end
+
     it 'is required by a QR-IBAN' do
       expect { transfer({ **domestic, iban: qr_iban }) }.to raise_error(SEPA::ValidationError, /iban is a QR-IBAN/)
       expect { transfer({ **qr_payment, structured_remittance_information: 'RF18539007547034', structured_remittance_reference_type: 'SCOR' }) }
@@ -87,6 +92,32 @@ RSpec.describe SEPA::Profiles::SPS do
     end
   end
 
+  describe 'creditor reference' do
+    let(:payment) { { **domestic, remittance_information: nil } }
+
+    it 'is checked in a domestic payment, and in a SEPA one when issued by ISO' do
+      ['RF19539007547034', 'FOO 12/3'].each do |reference|
+        attributes = { structured_remittance_information: reference }
+
+        expect { transfer({ **payment, **attributes }) }.to raise_error(SEPA::ValidationError, /not a valid creditor reference/)
+        expect { transfer({ remittance_information: nil, structured_remittance_issuer: 'ISO', **attributes }) }
+          .to raise_error(SEPA::ValidationError, /not a valid creditor reference/)
+        expect { transfer({ remittance_information: nil, **attributes }) }.not_to raise_error
+      end
+    end
+
+    it 'accepts IPI in a domestic payment only, and no other type' do
+      attributes = { remittance_information: nil, structured_remittance_information: 'ABC123', structured_remittance_reference_type: 'IPI' }
+
+      expect(transfer({ **payment, **attributes }).to_xml).to have_xml('//CdtrRefInf/Tp/CdOrPrtry/Prtry', 'IPI')
+      expect { transfer(attributes) }.to raise_error(SEPA::ValidationError, /IPI reference is not allowed in a SEPA payment/)
+      %w[qrr RADM].each do |type|
+        expect { transfer({ **payment, **attributes, structured_remittance_reference_type: type }) }
+          .to raise_error(SEPA::ValidationError, /structured_remittance_reference_type "#{type}" is not allowed/)
+      end
+    end
+  end
+
   it 'rejects a QR-IBAN as the debtor account' do
     expect { transfer(domestic, { iban: qr_iban }) }.to raise_error(SEPA::ValidationError, /account\.iban must not be a QR-IBAN/)
     expect(SEPA::CreditTransfer.new(country: :ch, name: 'Debtor')).not_to be_valid
@@ -98,7 +129,7 @@ RSpec.describe SEPA::Profiles::SPS do
 
       expect(xml).to validate_against(profile.xsd_path)
       expect(xml).to have_xml('//DbtrAgt/FinInstnId/ClrSysMmbId/ClrSysId/Cd', 'CHBCC')
-      expect(xml).to have_xml('//DbtrAgt/FinInstnId/ClrSysMmbId/MmbId', /\A0?0762\z|\A762\z/)
+      expect(xml).to have_xml('//DbtrAgt/FinInstnId/ClrSysMmbId/MmbId', '00762')
     end
 
     it 'writes an explicit clearing_id for either agent' do

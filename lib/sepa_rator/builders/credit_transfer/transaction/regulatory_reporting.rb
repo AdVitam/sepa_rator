@@ -51,7 +51,9 @@ module SEPA
           def build_amount(amount)
             return unless amount
 
-            builder.Amt(XmlBuilder.format_amount(amount[:value]), Ccy: amount[:currency])
+            value = amount[:value]
+            value = value.round(5) if value.is_a?(Float) # binary noise: 0.1 + 0.2
+            builder.Amt(XmlBuilder.format_amount(value), Ccy: amount[:currency])
           end
         end
       end

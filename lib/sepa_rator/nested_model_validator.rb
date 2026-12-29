@@ -6,6 +6,7 @@
 class NestedModelValidator < ActiveModel::EachValidator
   def validate_each(record, attribute, value)
     return unless value
+    return record.errors.add(attribute, "must be a SEPA object, not #{value.class}") unless value.respond_to?(:valid?)
     return if value.valid?
 
     value.errors.each { |error| record.errors.add(attribute, error.full_message) }

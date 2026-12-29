@@ -46,11 +46,11 @@ module SEPA
     end
 
     def initiation_source_name=(value)
-      @initiation_source_name = charset.text(value)
+      @initiation_source_name = charset.text(value).presence
     end
 
     def initiation_source_provider=(value)
-      @initiation_source_provider = charset.text(value)
+      @initiation_source_provider = charset.text(value).presence
     end
 
     # Add a transaction to the message, validated against its own rules and the
@@ -82,7 +82,7 @@ module SEPA
     # @raise [SEPA::SchemaValidationError] if the generated XML fails XSD validation
     def to_xml
       # The account stays mutable after construction.
-      @account.apply_charset(charset)
+      admit(@account)
       raise SEPA::ValidationError, errors.full_messages.join("\n") unless valid?
 
       run_validators(self)

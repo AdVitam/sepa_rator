@@ -12,7 +12,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 - Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland
 - `clearing_id` (`ClrSysMmbId`) on accounts and credit transfers; without a BIC, SPS profiles read it from the debtor's CH or LI IBAN
-- SPS rules: QR-IBAN with a checked `QRR` reference, SEPA and domestic payments, instant payments in CHF
+- SPS rules: QR-IBAN with a checked `QRR` reference, checked creditor references, SEPA and domestic payments, instant payments in CHF
 - Greek, Bulgarian and typographic characters are transliterated instead of lost
 - Hybrid addresses: town and country with up to two address lines
 - SEPA countries `AL`, `GG`, `GI`, `IM`, `JE`, `MD`, `ME`, `MK` and `RS`
@@ -29,14 +29,15 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles
 - **BREAKING**: structured and hybrid addresses require a town
 - **BREAKING**: `message_identification` refuses `|`, `creation_date_time` requires a full ISO 8601 date and time
-- **BREAKING**: values that were ignored are refused: `initiation_source_provider` without a name, a reference type or issuer without reference, unknown keys in nested hashes
+- **BREAKING**: values that were ignored are refused: `initiation_source_provider` without a name, a reference type or issuer without reference, unknown keys in nested hashes, account fields of `original_creditor_account`
 - **BREAKING**: transactions are frozen by `add_transaction`
 - **BREAKING**: a field missing from the schema raises `SEPA::SchemaValidationError` in `to_xml`, no longer `SEPA::ValidationError`
 - **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written in `OrgnlDbtrAcct` (current EPC rulebook), except in `iso.pain.008.002.02` and `iso.pain.008.003.02`
 - **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
 - **BREAKING**: SPS profiles refuse a `bic` combined with a `clearing_id`, and a QR-IBAN without `QRR` reference
 - **BREAKING**: profile validators receive the message, then each transaction; `Profile#with` replaces `validators` and stages instead of merging them
-- Blank attributes count as `nil` and take their default
+- **BREAKING**: an explicit nil or blank `service_level` is kept in EUR instead of becoming `SEPA`; SEPA profiles refuse it
+- Blank texts count as `nil`
 - The 999,999,999.99 limit applies to SEPA payments only
 - XML generation is faster, and its cost is linear in the number of payment blocks
 - Documentation rewritten
@@ -46,6 +47,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: profile `capabilities`, `supports?`, `accept_transaction`, `extras`, `aliases:` and the `min_amount`, `requires_bic` and address features; the XSD and `SEPA::Rules` replace them
 - **BREAKING**: `SEPA::BICValidator::V03_REGEX` and `V09_REGEX`, replaced by `REGEX`
 - **BREAKING**: builders duplicated between credit transfers and direct debits, replaced by `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction`
+- **BREAKING**: undocumented helpers `Address#lines_only?` and `#uses_address_lines?`, `Transaction::DEFAULT_REQUESTED_DATE`, `SEPA::StageList` and `SEPA::Validators`
 
 ### Fixed
 
@@ -54,6 +56,8 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - CFONB profiles accept addresses made of address lines only
 - SPS credit transfers without a debtor BIC are valid
 - Umlauts in decomposed Unicode are kept where the profile allows them
+- Binary strings are read as UTF-8, invalid bytes become `.` instead of being removed
+- A `Hash` given in place of an address, contact or account raises `SEPA::ValidationError` instead of `NoMethodError`
 - Identical `creditor_account` objects share one payment block
 - Values dropped without an error are now written or refused, `original_creditor_account` included
 - `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation

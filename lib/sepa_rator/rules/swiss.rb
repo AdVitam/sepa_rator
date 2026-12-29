@@ -2,9 +2,10 @@
 
 module SEPA
   module Rules
-    # SPS: a QR reference goes with a QR-IBAN, and only in a non-SEPA payment.
+    # SPS: bank codes and structured references; a QR reference goes with a QR-IBAN.
     class Swiss < Base
       QR_IIDS = ('30000'..'31999')
+      CREDITOR_REFERENCE = /\ARF\d{2}[A-Za-z0-9]{1,21}\z/
       MODULO_10 = [0, 9, 4, 6, 8, 2, 7, 1, 3, 5].freeze
 
       # Bank code held in a Swiss or Liechtenstein IBAN.
@@ -29,19 +30,38 @@ module SEPA
       end
 
       def validate_reference(record, profile)
-        if record.structured_remittance_reference_type == 'QRR'
-          validate_qr_reference(record, profile)
-        elsif qr_iban?(record.iban)
-          reject!(profile, 'iban is a QR-IBAN: it requires a structured_remittance_information of type "QRR"')
+        type = record.structured_remittance_reference_type || 'SCOR'
+        reject!(profile, 'iban is a QR-IBAN: it requires a structured_remittance_information of type "QRR"') if qr_iban?(record.iban) && type != 'QRR'
+        return unless record.structured_remittance_information
+
+        case type
+        when 'SCOR' then validate_creditor_reference(record, profile)
+        when 'QRR' then validate_qr_reference(record, profile)
+        when 'IPI' then reject_in_sepa(record, profile, 'an IPI')
+        else reject!(profile, "structured_remittance_reference_type #{type.inspect} is not allowed, expected \"SCOR\", \"QRR\" or \"IPI\"")
         end
       end
 
       def validate_qr_reference(record, profile)
         reject!(profile, 'a QRR reference requires a QR-IBAN (IID 30000 to 31999)') unless qr_iban?(record.iban)
-        reject!(profile, 'a QRR reference is not allowed in a SEPA payment: set service_level to nil') if record.service_level == 'SEPA'
+        reject_in_sepa(record, profile, 'a QRR')
         return if valid_qr_reference?(record.structured_remittance_information)
 
         reject!(profile, 'structured_remittance_information is not a valid QR reference (27 digits, modulo 10 check digit)')
+      end
+
+      # A SEPA payment may carry another reference, unless its issuer claims `ISO`.
+      def validate_creditor_reference(record, profile)
+        return if record.service_level == 'SEPA' && record.structured_remittance_issuer != 'ISO'
+
+        reference = record.structured_remittance_information
+        return if reference.match?(CREDITOR_REFERENCE) && SEPA.mod97_valid?(reference[4..] + reference[0, 4])
+
+        reject!(profile, 'structured_remittance_information is not a valid creditor reference (ISO 11649, RF and 2 check digits)')
+      end
+
+      def reject_in_sepa(record, profile, type)
+        reject!(profile, "#{type} reference is not allowed in a SEPA payment: set service_level to nil") if record.service_level == 'SEPA'
       end
 
       def qr_iban?(iban) = self.class.qr_iban?(iban)

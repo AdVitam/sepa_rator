@@ -43,6 +43,10 @@ RSpec.describe SEPA::Message do
     it 'sums up selected transactions' do
       expect(subject.amount_total([subject.transactions[0]])).to eq(1.1)
     end
+
+    it 'counts a transaction added after a first read' do
+      expect { subject.add_transaction(amount: 1) }.to change(subject, :amount_total).by(1).and change { subject.transactions.size }.by(1)
+    end
   end
 
   describe 'validation' do
@@ -98,6 +102,16 @@ RSpec.describe SEPA::Message do
           end.to raise_error(ArgumentError)
         end
       end
+    end
+  end
+
+  describe :batches do
+    it 'never writes a double slash when the identification is cut on a slash' do
+      message = DummyMessage.new(profile: DUMMY_PROFILE)
+      message.message_identification = "#{'A' * 32}/BC"
+      message.add_transaction amount: 1
+
+      expect(message.batches).to eq(["#{'A' * 32}/1"])
     end
   end
 

@@ -79,7 +79,7 @@ module SEPA
       return errors.add(:additional_remittance_information, 'must be an Array with at most 3 items') unless lines.is_a?(Array) && lines.length <= 3
 
       lines.each_with_index do |line, index|
-        errors.add(:additional_remittance_information, "entry #{index} exceeds 140 characters") if line.to_s.length > 140
+        errors.add(:additional_remittance_information, "entry #{index} must be a String of at most 140 characters") unless line.is_a?(String) && line.length <= 140
       end
     end
   end

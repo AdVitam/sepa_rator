@@ -80,6 +80,11 @@ RSpec.describe SEPA::Rules do
       end
     end
 
+    it 'checks the creditor identifier' do
+      expect { direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08, creditor_identifier: 'NL53ZZZ//091734220000') }
+        .to raise_error(SEPA::ValidationError, /account\.creditor_identifier must not/)
+    end
+
     it 'accepts a slash inside a reference, and anything in a mandate or creditor reference' do
       expect { transfer(profile, reference: 'A/B', remittance_information: nil, structured_remittance_information: 'A//B') }.not_to raise_error
       expect { collect(SEPA::Profiles::EPC::SDD_08, mandate_id: 'M//1') }.not_to raise_error

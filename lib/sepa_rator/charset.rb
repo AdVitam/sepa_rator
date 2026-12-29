@@ -5,7 +5,7 @@ module SEPA
   # typographic characters and ligatures, then to their unaccented base letter, else to a dot.
   class Charset
     CONTROL_SPACES = /[\r\n\t]+/
-    CONTROLS = /[\x00-\x1F\x7F]/
+    CONTROLS = /[\x00-\x1F\x7F\uFFFE\uFFFF]/
     INVISIBLES = /[\p{Mn}\p{Me}\p{Cf}\p{Cc}]/
 
     LATIN = {
@@ -60,7 +60,7 @@ module SEPA
         return value if value.match?(@accepted)
 
         value = value.unicode_normalize(:nfc) unless value.ascii_only?
-        value.gsub(@rejected, @replacements).strip.then { |text| text unless text.empty? }
+        value.gsub(@rejected, @replacements).strip
       end
 
       private
@@ -80,10 +80,11 @@ module SEPA
     def self.sanitize(value)
       return if value.nil?
 
-      text = value.to_s.encode('UTF-8', invalid: :replace, undef: :replace, replace: '').scrub('')
+      text = value.to_s
+      text = String.new(text, encoding: Encoding::UTF_8) if text.encoding == Encoding::BINARY
+      text = text.encode('UTF-8', invalid: :replace, undef: :replace, replace: '.').scrub('.')
       text = text.gsub(CONTROL_SPACES, ' ').gsub(CONTROLS, '') if text.match?(CONTROLS)
-      text = text.strip
-      text unless text.empty?
+      text.strip
     end
 
     def initialize(charset_id, text_body)

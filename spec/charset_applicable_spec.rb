@@ -41,6 +41,35 @@ RSpec.describe SEPA::CharsetApplicable do
     expect(transaction.debtor_address.town_name).to eq('Munchen')
   end
 
+  it 'lets the caller validate and reuse objects already added' do
+    message = direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08)
+    objects = [address, contact, creditor_account]
+    expect(objects).to all(be_valid)
+
+    2.times { message.add_transaction(attributes) }
+
+    expect(objects).to all(be_valid)
+    expect(message.transactions.size).to eq(2)
+  end
+
+  it 'leaves an address set on the message account after construction unchanged' do
+    message = direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08)
+    message.account.address = address
+    message.add_transaction(direct_debit_transaction)
+
+    expect(message.to_xml).to have_xml('//Cdtr/PstlAdr/TwnNm', 'Munchen')
+    expect(address.town_name).to eq('München')
+  end
+
+  it 'rejects a Hash given in place of an object' do
+    message = direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08)
+
+    %i[debtor_address debtor_contact_details creditor_account original_creditor_account].each do |field|
+      expect { message.add_transaction(direct_debit_transaction(field => { name: 'x' })) }.to raise_error(SEPA::ValidationError, /must be a/)
+    end
+    expect(direct_debit_message(address: { town_name: 'Berlin' })).not_to be_valid
+  end
+
   it 'applies the character set to the texts of nested values, not to their codes' do
     transaction = SEPA::CreditTransferTransaction.new(
       additional_remittance_information: ['Café'],

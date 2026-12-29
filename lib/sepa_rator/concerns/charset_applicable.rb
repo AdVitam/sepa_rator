@@ -2,13 +2,16 @@
 
 module SEPA
   module CharsetApplicable
+    FREEZABLE = [String, Array, Hash, CharsetApplicable].freeze
+    private_constant :FREEZABLE
+
     def apply_charset(charset)
       self.class.charset_attributes.each do |attribute, kind|
         name = :"@#{attribute}"
         value = instance_variable_get(name)
         next if value.nil?
 
-        value = kind == :nested ? Converter.nested_charset(value, attribute, charset) : charset.public_send(kind, value)
+        value = kind == :nested ? Converter.nested_charset(value, attribute, charset) : charset.public_send(kind, value).presence
         instance_variable_set(name, value)
       end
       each_nested_model { |_name, nested| nested.apply_charset(charset) }
@@ -21,8 +24,12 @@ module SEPA
       self
     end
 
+    # Leaves out the validation state of ActiveModel, which a copy shares with its original.
     def freeze
-      instance_variables.each { |name| instance_variable_get(name).freeze }
+      instance_variables.each do |name|
+        value = instance_variable_get(name)
+        value.freeze if FREEZABLE.any? { |type| value.is_a?(type) }
+      end
       super
     end
 

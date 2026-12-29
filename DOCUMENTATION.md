@@ -22,7 +22,7 @@ Installation, first examples and the choice of a profile (`country:`, `version:`
 - [Validators](#validators)
 - [Upgrading from 2.x](#upgrading-from-2x)
 
-A blank string counts as `nil`. Lengths below are the widest ones: an older schema can be stricter, and the XSD has the
+A blank text counts as `nil`. Lengths below are the widest ones: an older schema can be stricter, and the XSD has the
 last word in `to_xml`.
 
 ## Message
@@ -110,7 +110,7 @@ A date is a `Date`, `Time`, `DateTime` or `'YYYY-MM-DD'` string. Bank holidays a
 
 | Attribute | Notes |
 |---|---|
-| `service_level` | `SEPA`, `URGP` or `nil`. Default: `SEPA` in EUR, `nil` otherwise |
+| `service_level` | `SEPA`, `URGP` or `nil`. Default: `SEPA` in EUR, `nil` otherwise. An explicit `nil` is kept |
 | `local_instrument` | `INST` for an [instant transfer](#instant-credit-transfers) |
 | `category_purpose` | Purpose of the whole batch, max 4 characters (`SALA`, …) |
 | `clearing_id` | National bank code of the creditor, see [Switzerland](#switzerland) |
@@ -228,8 +228,8 @@ sct.add_transaction(name: 'Jane Doe', iban: 'DE21500500009876543210', amount: 50
 - **Banks**: your own bank needs no BIC, its clearing number (IID) is read from your CH or LI IBAN. `clearing_id`
   sets an IID explicitly instead of a `bic`, on the account or for the creditor of a domestic payment.
 - **QR-bill**: a QR-IBAN (IID 30000 to 31999) goes with a `QRR` reference of 27 digits, in a domestic payment only.
-  It cannot be your own account. Any other IBAN goes with a creditor reference (`SCOR`, the default type) or no
-  structured reference.
+  It cannot be your own account. Any other IBAN goes with an ISO 11649 creditor reference (`SCOR`, the default type,
+  `RF…`), an `IPI` reference in a domestic payment, or no structured reference.
 - **Addresses**: structured or hybrid. Not every Swiss bank offers the hybrid form: ask yours first.
 
 ```ruby
@@ -268,7 +268,7 @@ To declare what changed since the last collection of a mandate:
 | `original_mandate_id` | The mandate reference changed |
 | `original_debtor_account` | The debtor's IBAN changed, within the same bank |
 | `same_mandate_new_debtor_agent: true` | The debtor changed bank (`SMNDA`); cannot be combined with `original_debtor_account` |
-| `original_creditor_account` | Your name or identifier changed: `SEPA::CreditorAccount` with the former `name` and/or `creditor_identifier` |
+| `original_creditor_account` | Your name or identifier changed: `SEPA::CreditorAccount` with the former `name` and/or `creditor_identifier`, optionally `address` and `contact_details`, nothing else |
 
 ```ruby
 sdd.add_transaction(
@@ -365,7 +365,7 @@ A field the schema does not have raises `SEPA::SchemaValidationError`. National 
 | `additional_remittance_information`, reference types other than `SCOR` | All | DK, AT |
 | `clearing_id` of the account | All | DK, AT |
 | Contact details | All | DK, AT, SPS credit transfers in `:v09` |
-| `address` of the account | All | AT, DK in `:v03`/`:v02` |
+| `address` of the account | All | AT in `:v09`/`:v08`; AT and DK in `:v03`/`:v02` take the unstructured form only |
 | `initiating_party_bic`, direct debit | All | DK in `:v02` |
 | `initiating_party_scheme` | All | AT credit transfers |
 | Initiation source, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` | `:v13` | |
@@ -475,6 +475,8 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
 | A transaction is frozen once added | Set everything in `add_transaction` |
 | A field the schema lacks fails in `to_xml`, not in `add_transaction` | Rescue `SEPA::SchemaValidationError` too, or `SEPA::Error` |
+| A nil or blank `service_level` in EUR is kept, no longer replaced by `SEPA` | Omit it, or pass `SEPA` |
+| `original_creditor_account` with an IBAN, a BIC or a LEI, which were ignored, is refused | Keep the former name and identifier |
 | References with a leading, trailing or double `/` are refused | Rename them |
 | Structured and hybrid addresses need a town | Set `town_name` |
 | `\|` is refused in `message_identification`, `creation_date_time` must be a full ISO 8601 date and time | Pass a `Time` |

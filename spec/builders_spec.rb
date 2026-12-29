@@ -104,7 +104,7 @@ RSpec.describe SEPA::Builders do
       expect(xml).to have_xml('//CtrlSum', '999999999999999.99')
     end
 
-    { 100 => '100.00', 12.5 => '12.50', BigDecimal('1.23456') => '1.23456', BigDecimal('9999999999999.99') => '9999999999999.99' }.each do |value, text|
+    { 100 => '100.00', 12.5 => '12.50', 0.1 + 0.2 => '0.30', BigDecimal('1.23456') => '1.23456', BigDecimal('9999999999999.99') => '9999999999999.99' }.each do |value, text|
       it "writes the #{value.class} reporting amount #{text}" do
         xml = ct_xml(SEPA::Profiles::ISO::SCT_09, regulatory_reportings: [{ details: [{ amount: { value: value, currency: 'EUR' } }] }])
 

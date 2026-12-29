@@ -4,6 +4,10 @@ module SEPA
   class DirectDebitTransaction < Transaction
     SEQUENCE_TYPES = %w[FRST OOFF RCUR FNAL RPRE].freeze
     LOCAL_INSTRUMENTS = %w[CORE COR1 B2B].freeze
+    # What `OrgnlCdtrSchmeId` has room for, and what it does not.
+    ORIGINAL_CREDITOR_FIELDS = %i[name address creditor_identifier contact_details].freeze
+    UNUSED_ORIGINAL_FIELDS = %i[iban bic agent_lei clearing_id initiating_party_bic initiating_party_lei].freeze
+    private_constant :ORIGINAL_CREDITOR_FIELDS, :UNUSED_ORIGINAL_FIELDS
 
     attr_accessor :creditor_account, :debtor_address, :debtor_contact_details,
                   :same_mandate_new_debtor_agent,
@@ -30,15 +34,12 @@ module SEPA
       end
     end
 
-    validates_each :creditor_account, allow_nil: true do |record, attribute, account|
-      record.errors.add(attribute, 'initiating_party_* is ignored: set it on the message account instead') if account.initiating_party_identifiers.any?
+    validates_each :creditor_account, :original_creditor_account, allow_nil: true do |record, attribute, account|
+      record.errors.add(attribute, 'must be a SEPA::CreditorAccount') unless account.is_a?(CreditorAccount)
     end
 
-    validates_each :original_creditor_account, allow_nil: true do |record, attribute, account|
-      identifier = account.creditor_identifier
-      record.errors.add(attribute, 'must have a name or a creditor_identifier') unless account.name || identifier
-      record.errors.add(attribute, 'creditor_identifier is invalid') if identifier && !CreditorIdentifierValidator.valid?(identifier)
-    end
+    validate :validate_creditor_account, if: -> { creditor_account.is_a?(CreditorAccount) }
+    validate :validate_original_creditor_account, if: -> { original_creditor_account.is_a?(CreditorAccount) }
 
     validate do
       errors.add(:same_mandate_new_debtor_agent, 'cannot be combined with original_debtor_account') if original_debtor_account && same_mandate_new_debtor_agent
@@ -69,5 +70,24 @@ module SEPA
     private
 
     def earliest_requested_date = Date.current.next
+
+    def validate_creditor_account
+      return if creditor_account.initiating_party_identifiers.empty?
+
+      errors.add(:creditor_account, 'initiating_party_* is ignored: set it on the message account instead')
+    end
+
+    def validate_original_creditor_account
+      original = original_creditor_account
+      unused = UNUSED_ORIGINAL_FIELDS.select { |field| original.public_send(field) }
+
+      errors.add(:original_creditor_account, "cannot hold #{unused.join(', ')}") if unused.any?
+      errors.add(:original_creditor_account, 'must have a name or a creditor_identifier') unless original.name || original.creditor_identifier
+
+      original.valid?
+      ORIGINAL_CREDITOR_FIELDS.select { |field| original.public_send(field) }.each do |field|
+        original.errors.full_messages_for(field).each { |message| errors.add(:original_creditor_account, message) }
+      end
+    end
   end
 end

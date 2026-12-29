@@ -66,7 +66,26 @@ RSpec.describe SEPA::DirectDebitTransaction do
 
     it 'does not accept an empty account or an invalid creditor identifier' do
       expect(SEPA::DirectDebitTransaction).not_to accept(original({}), original(name: '', creditor_identifier: ' '),
-                                                         original(name: 'Former', creditor_identifier: 'invalid'), for: :original_creditor_account)
+                                                         original(name: 'Former', creditor_identifier: 'invalid'), original(name: 'x' * 71), for: :original_creditor_account)
+    end
+  end
+
+  context 'Original Creditor Account with fields the amendment cannot hold' do
+    it 'names them' do
+      account = SEPA::CreditorAccount.new(name: 'Former', iban: SEPA::TestData::DEBTOR_IBAN, initiating_party_bic: SEPA::TestData::DEBTOR_BIC)
+
+      expect(SEPA::DirectDebitTransaction.new(original_creditor_account: account).errors_on(:original_creditor_account))
+        .to eq(['cannot hold iban, initiating_party_bic'])
+    end
+  end
+
+  context 'Original Creditor Account with an address or contact' do
+    it 'validates them' do
+      account = SEPA::CreditorAccount.new(name: 'Former', address: SEPA::Address.new(town_name: 'Berlin'),
+                                          contact_details: SEPA::ContactDetails.new(other_contacts: [{ channel_type: 'CHAT', foo: 1 }]))
+
+      expect(SEPA::DirectDebitTransaction.new(original_creditor_account: account).errors_on(:original_creditor_account))
+        .to contain_exactly(/Country code is invalid/, /unknown keys: foo/)
     end
   end
 

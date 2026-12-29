@@ -12,6 +12,17 @@ RSpec.describe SEPA::CreditorAccount do
     ).to be_valid
   end
 
+  it 'has a signature that covers every attribute written in a payment block' do
+    attributes = {
+      name: 'Creditor', iban: SEPA::TestData::DEBTOR_IBAN, bic: SEPA::TestData::DEBTOR_BIC, agent_lei: SEPA::TestData::LEI,
+      clearing_id: '9000', creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER,
+      address: SEPA::Address.new(town_name: 'Berlin'), contact_details: SEPA::ContactDetails.new(other_contacts: [{ channel_type: 'TELE' }])
+    }
+    signatures = attributes.keys.map { |field| described_class.new(attributes.except(field)).signature }
+
+    expect([described_class.new(attributes).signature, *signatures].uniq.size).to eq(attributes.size + 1)
+  end
+
   describe :creditor_identifier do
     it 'accepts valid value' do
       expect(SEPA::CreditorAccount).to accept(SEPA::TestData::CREDITOR_IDENTIFIER, 'AT88ZZZ00000000001', 'IT66ZZZA1B2C3D4E5F6G7H8', 'NL42ZZZ123456780001', 'FR72ZZZ123456', for: :creditor_identifier)
