@@ -202,8 +202,7 @@ module SEPA
         message: self,
         profile: profile,
         builder: builder,
-        transaction: nil,
-        group: nil
+        transaction: nil
       )
       stages.each { |stage| stage.call(ctx) }
     end

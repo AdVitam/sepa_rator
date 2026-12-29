@@ -9,8 +9,7 @@ module SEPA
             return unless transaction.bic || transaction.clearing_id || transaction.agent_lei
 
             builder.CdtrAgt do
-              XmlBuilder.build_financial_institution(builder, profile, bic: transaction.bic, lei: transaction.agent_lei,
-                                                                       clearing_id: transaction.clearing_id)
+              XmlBuilder.build_financial_institution(builder, profile, transaction, clearing_id: transaction.clearing_id, required: false)
             end
           end
         end

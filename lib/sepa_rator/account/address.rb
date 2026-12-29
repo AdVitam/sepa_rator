@@ -7,7 +7,9 @@ module SEPA
     extend Converter
 
     FIELDS = XmlBuilder::POSTAL_ADDRESS_FIELDS.map(&:last).freeze
-    STRUCTURED_FIELDS = (FIELDS - %i[country_code address_line1 address_line2]).freeze
+    LINES = %i[address_line1 address_line2].freeze
+    STRUCTURED_FIELDS = (FIELDS - LINES - [:country_code]).freeze
+    private_constant :LINES, :STRUCTURED_FIELDS
 
     convert :country_code, to: :code
     convert(*FIELDS - [:country_code], to: :text)
@@ -19,6 +21,9 @@ module SEPA
     validates_length_of :address_line1, :address_line2, :department, :sub_department, :floor, :room, maximum: 70
     validates_length_of :street_name, :building_name, :town_name, :town_location_name, :district_name, :care_of, maximum: 140
 
-    def structured? = STRUCTURED_FIELDS.any? { |field| public_send(field) }
+    # Address lines only, with the country.
+    def unstructured?
+      LINES.any? { |field| public_send(field) } && STRUCTURED_FIELDS.none? { |field| public_send(field) }
+    end
   end
 end

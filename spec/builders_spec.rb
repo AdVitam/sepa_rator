@@ -90,6 +90,10 @@ RSpec.describe SEPA::Builders do
       expect(children(dd_xml(SEPA::Profiles::EPC::SDD_08, lei), '//DbtrAgt/FinInstnId')).to eq %w[LEI Othr]
     end
 
+    it 'does not write it for the bank of the beneficiary, which is optional' do
+      expect(children(ct_xml(SEPA::Profiles::EPC::SCT_09, bic: nil, agent_lei: SEPA::TestData::LEI), '//CdtrAgt/FinInstnId')).to eq %w[LEI]
+    end
+
     [SEPA::Profiles::SPS::SCT_03, SEPA::Profiles::SPS::SCT_09, SEPA::Profiles::SPS::SCT_13].each do |profile|
       it "derives the debtor clearing id from a Swiss IBAN in #{profile.id}" do
         xml = ct_xml(profile, {}, bic: nil, iban: swiss_iban)

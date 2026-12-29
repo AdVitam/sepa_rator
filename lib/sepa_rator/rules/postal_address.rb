@@ -14,7 +14,7 @@ module SEPA
       def validate(record, profile)
         record.postal_addresses.each do |label, address|
           next if address.nil? || address.town_name
-          next if @unstructured && !address.structured?
+          next if @unstructured && address.unstructured?
 
           reject!(profile, "#{label} must include town_name")
         end

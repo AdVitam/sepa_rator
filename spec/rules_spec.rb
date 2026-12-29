@@ -40,7 +40,7 @@ RSpec.describe SEPA::Rules do
       let(:profile) { SEPA::ProfileRegistry[id] }
 
       it_behaves_like 'a payment rule', :collect,
-                      accepted: [{}, { local_instrument: 'B2B' }, { charge_bearer: 'SLEV' }, { sequence_type: 'RCUR' }],
+                      accepted: [{}, { local_instrument: 'B2B' }, { charge_bearer: 'SLEV' }, { sequence_type: 'RCUR' }, { sequence_type: 'FNAL' }],
                       rejected: {
                         { currency: 'CHF' } => /currency "CHF" is not allowed/,
                         { local_instrument: 'COR1' } => /local_instrument "COR1" is not allowed/,
@@ -169,9 +169,18 @@ RSpec.describe SEPA::Rules do
         .to raise_error(SEPA::ValidationError, /account\.creditor_identifier must not/)
     end
 
-    it 'accepts a slash inside a reference, and anything in a mandate or creditor reference' do
+    it 'checks the mandate references and the creditor identifiers of a transaction' do
+      account = SEPA::CreditorAccount.new(name: 'Other', iban: 'NL08RABO0135742099', creditor_identifier: 'NL53ZZZ//091734220000')
+      former = SEPA::CreditorAccount.new(creditor_identifier: 'NL53ZZZ//091734220000')
+
+      { mandate_id: 'M//1', original_mandate_id: '/M', creditor_account: account, original_creditor_account: former }.each do |field, value|
+        expect { collect(SEPA::Profiles::EPC::SDD_08, field => value) }.to raise_error(SEPA::ValidationError, /#{field}(\.creditor_identifier)? must not/)
+      end
+    end
+
+    it 'accepts a slash inside a reference, and anything in a creditor reference' do
       expect { transfer(profile, reference: 'A/B', remittance_information: nil, structured_remittance_information: 'A//B') }.not_to raise_error
-      expect { collect(SEPA::Profiles::EPC::SDD_08, mandate_id: 'M//1') }.not_to raise_error
+      expect { collect(SEPA::Profiles::EPC::SDD_08, mandate_id: 'M/1') }.not_to raise_error
     end
   end
 
@@ -199,6 +208,8 @@ RSpec.describe SEPA::Rules do
       [SEPA::Profiles::CFONB::SCT_09, SEPA::Profiles::EPC::SCT_09].each do |profile|
         expect { transfer(profile, creditor_address: SEPA::Address.new(unstructured)) }.not_to raise_error
         expect { transfer(profile, creditor_address: SEPA::Address.new(post_code: '75001', **unstructured)) }
+          .to raise_error(SEPA::ValidationError, /creditor_address must include town_name/)
+        expect { transfer(profile, creditor_address: SEPA::Address.new(country_code: 'FR')) }
           .to raise_error(SEPA::ValidationError, /creditor_address must include town_name/)
       end
     end

@@ -50,6 +50,15 @@ RSpec.describe SEPA::Converter do
       end
     end
 
+    it 'refuses an object that stands for a hash, such as the parameters of a Rails controller' do
+      parameters = Class.new do
+        def to_h = { a: 1 }
+        def to_s = to_h.to_s
+      end
+
+      expect { model.new.label = parameters.new }.to raise_error(SEPA::ValidationError, /label must be a single value/)
+    end
+
     it 'converts any other value to its text' do
       [:a, 12, true, Date.new(2026, 1, 2)].each do |value|
         expect(model.new.tap { |instance| instance.label = value }.label).to eq(value.to_s)
@@ -66,6 +75,10 @@ RSpec.describe SEPA::Converter do
     it 'raises for an unknown converter' do
       expect { Class.new { extend SEPA::Converter }.convert(:x, to: :unknown) }
         .to raise_error(ArgumentError, /does not exist/)
+    end
+
+    it 'raises for an unknown option' do
+      expect { Class.new { extend SEPA::Converter }.convert(:x, to: :text, max: 35) }.to raise_error(ArgumentError, /max/)
     end
   end
 

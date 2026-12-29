@@ -10,7 +10,7 @@ module SEPA
           builder.PmtInf do
             build_header(group, transactions)
             build_group(group)
-            transactions.each { |transaction| build_transaction(transaction, group) }
+            transactions.each { |transaction| build_transaction(transaction) }
           end
         end
       end
@@ -25,8 +25,8 @@ module SEPA
         builder.CtrlSum(XmlBuilder.format_amount(message.amount_total(transactions)))
       end
 
-      def build_transaction(transaction, group)
-        transaction_context = context.with(transaction: transaction, group: group)
+      def build_transaction(transaction)
+        transaction_context = context.with(transaction: transaction)
         builder.__send__(self.class::TRANSACTION_TAG) do
           profile.transaction_stages.each { |stage| stage.call(transaction_context) }
         end

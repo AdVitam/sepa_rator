@@ -6,6 +6,7 @@ module SEPA
   class Charset
     CONTROL_SPACES = /[\r\n\t]+/
     CONTROLS = /[\x00-\x1F\x7F\uFFFE\uFFFF]/
+    ALPHANUMERIC = /[[:alnum:]]/
     INVISIBLES = /[\p{Mn}\p{Me}\p{Cf}\p{Cc}]/
 
     LATIN = {
@@ -60,10 +61,14 @@ module SEPA
         return value if value.match?(@accepted)
 
         value = value.unicode_normalize(:nfc) unless value.ascii_only?
-        value.gsub(@rejected, @replacements).strip.freeze
+        fitted = value.gsub(@rejected, @replacements).strip.freeze
+        unreadable?(value, fitted) ? '' : fitted
       end
 
       private
+
+      # Dots only, in place of a name or a reference: left empty, for the validation to refuse.
+      def unreadable?(value, fitted) = !fitted.match?(ALPHANUMERIC) && value.match?(ALPHANUMERIC)
 
       def replacement(char)
         return ' ' if char.match?(/\p{Z}/)

@@ -108,7 +108,6 @@ module SEPA
           family: :direct_debit,
           features: ProfileFeatures.default.with(
             bic_tag: :BIC,
-            wrap_date: false,
             org_bic_tag: :BICOrBEI
           ),
           validators: [].freeze,

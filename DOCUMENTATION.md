@@ -197,7 +197,8 @@ The others are replaced (EPC217-08):
 References and identifiers (`reference`, `instruction`, `credit_transfer_mandate_id`, …) are always limited to the EPC
 set, except in ISO profiles.
 
-A text left empty by the conversion is refused. Lengths are checked after it. To cut a text yourself, convert it first:
+A text left empty by the conversion, or without any of its letters and digits (a Chinese name), is refused. Lengths are
+checked after it. To cut a text yourself, convert it first:
 
 ```ruby
 sct.profile.features.charset.text('Müller & Söhne')[0, 70] # => "Muller + Sohne"
@@ -227,7 +228,8 @@ sct.add_transaction(name: 'Jane Doe', iban: 'DE21500500009876543210', amount: 50
 
 - **Banks**: your own bank needs no BIC, its clearing number (IID) is read from your CH or LI IBAN. `clearing_id`
   sets an IID explicitly instead of a `bic`, on the account or for the creditor of a domestic payment. It goes with a CH
-  or LI IBAN only: identify a foreign bank by its `bic`.
+  or LI IBAN only: identify a foreign bank by its `bic`. In `:v09`, an `agent_lei` alone is not enough for the bank of a
+  foreign account.
 - **QR-bill**: a QR-IBAN (IID 30000 to 31999) goes with a `QRR` reference of 27 digits, in a domestic payment only.
   It cannot be your own account. For a QR-bill in EUR, pass `service_level: nil`.
 - **Creditor reference**: `SCOR`, the default and only other type. It must be an ISO 11649 reference (`RF…`) in a
@@ -350,8 +352,12 @@ sct.add_transaction(
 | SPS | See [Switzerland](#switzerland) | The same |
 | ISO | None: only what the XSD checks | None. Also accepts `COR1` (deprecated) and, in `:v08`/`:v12`, the sequence type `RPRE` |
 
-`message_identification`, `reference`, `instruction` and the identifiers of your account cannot start or end with `/`,
-nor contain `//` (EPC230-15), except in the ISO profiles and in GB credit transfers.
+`message_identification`, `reference`, `instruction`, the mandate references and the identifiers of an account cannot
+start or end with `/`, nor contain `//` (EPC230-15), except in the ISO profiles and in GB credit transfers.
+
+The gem does not check these rules of the EPC and SIX guides: a single identifier for the sender of the file, `SCOR` as
+the only ISO reference code, 140 characters for a whole structured remittance block, tags included, and the optional
+fields SIX forbids in some payment types.
 
 ## Fields by version and profile
 
@@ -482,27 +488,29 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 |---|---|
 | Ruby 3.3 and Nokogiri 1.17 are required | Upgrade them |
 | `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12`. These schemas have shorter addresses: `town_name` 35 characters and `street_name` 70, instead of 140 | Shorten them, or pass `version: :v13` or `:v12` |
+| For the same reason, `:latest` refuses `care_of`, `unit_number`, `url_address`, `initiation_source_*`, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` and `type_proprietary` | Drop them, or pass `version: :v13` or `:v12` |
 | `:de`, `:at` and `:ch` (credit transfers) without `version:` are now checked against a national XSD | Add the [companion gem](README.md#installation) |
 | `requested_date` defaults to today or tomorrow instead of 1999-01-01, now refused | Drop 1999-01-01, pass a real date or none |
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
 | A transaction is frozen once added, and so are `transactions` and `grouped_transactions` | Set everything in `add_transaction` |
 | The account is checked against the profile in `to_xml`, no longer in `new` | Rescue `SEPA::ValidationError` there |
-| A field the schema lacks fails in `to_xml`, not in `add_transaction` | Rescue `SEPA::SchemaValidationError` too, or `SEPA::Error` |
+| What the schema refuses (a field it lacks, an address form it does not take, a missing BIC in the old EPC schemas) fails in `to_xml`, not in `add_transaction` | Rescue `SEPA::SchemaValidationError` too, or `SEPA::Error` |
 | `service_level: nil` is kept in EUR, no longer replaced by `SEPA`, and refused by the SEPA profiles | Omit it, or pass `SEPA` |
 | A blank text counts as `nil`: a blank `remittance_information` is left out of the file instead of being refused | Check it before, if it is required |
 | `original_creditor_account` with an IBAN, a BIC or a LEI, which were ignored, is refused | Keep the former name and identifier |
-| References with a leading, trailing or double `/` are refused | Rename them |
-| Structured and hybrid addresses need a town | Set `town_name` |
+| References with a leading, trailing or double `/` are refused, mandate references included | Rename them. If your bank accepts them in mandates already signed, use a [custom profile](#custom-profiles) without `Rules::References` |
+| Structured and hybrid addresses need a town, a country alone is refused | Set `town_name` |
 | `\|` is refused in `message_identification`, `creation_date_time` must be a full ISO 8601 date and time | Pass a `Time` |
 | `initiation_source_provider` alone is refused | Set `initiation_source_name` too |
 | `same_mandate_new_debtor_agent` only takes `true`, `false` or `nil` | Convert `'1'` or `'true'` yourself |
 | Unknown characters become `.` instead of being removed | Clean them up before, if you mind |
-| A text the character set empties, such as `«»`, is refused | Pass `nil` or a real text |
+| A text the character set empties, such as `«»`, or whose letters and digits are all unknown, such as `王小明`, is refused | Pass `nil` or a real text |
 | A collection or an object given as a text, a number or a date is refused in `new` and in the setters, no longer written in its Ruby form | Pass a `String` |
 | `SEPA::DebtorAddress` and `SEPA::CreditorAddress`, which added nothing, are gone | Use `SEPA::Address` |
 | In a direct debit, `address` or `agent_lei` of the message account is refused when every transaction has its own `creditor_account` | Set them on these accounts |
 | `SMNDA` is written in `OrgnlDbtrAcct` and cannot be combined with `original_debtor_account` | Set only one of them |
-| Custom profiles: `capabilities`, `supports?`, `extras` and `aliases:` are gone | Remove them, the XSD does this work |
+| Custom profiles: `capabilities`, `supports?`, `accepts?`, `extras`, `aliases:` and `Builders::Context#group` are gone | Remove them, the XSD does this work |
+| `ProfileFeatures#merge` and `#[]` are gone | Use `with` and the method of the feature: `features.charset` |
 | Custom profiles: `accept_transaction`, `min_amount`, `requires_bic` and the address flags are gone | Add a validator, see [Custom profiles](#custom-profiles) |
 | `Profile#with` replaces `validators:` and the stages instead of merging them | Pass the full array: `[*profile.validators, mine]` |
 | Custom validators also receive the message, in `valid?` and `to_xml` | Start with `return unless record.is_a?(SEPA::Transaction)` |

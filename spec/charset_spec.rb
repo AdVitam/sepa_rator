@@ -141,7 +141,7 @@ RSpec.describe SEPA::Charset do
       'àâéèêëïîôùûüÿçáíóúñÑÜÖÄ' => 'aaeeeeiiouuuycaiounNUOA',
       'Æ æ Œ œ Ø ø Ł ł Đ đ Þ þ Ð ð ß ẞ ı' => 'A a O o O o L l D d T t D d s S i',
       'Ħ ħ Ĳ ĳ Ŀ ŀ Ŧ ŧ' => 'H h I i L l T t',
-      'ĸ Ŋ ŋ ŉ ſ' => '. . . . .',
+      'a ĸ Ŋ ŋ ŉ ſ' => 'a . . . . .',
       'ﬀ ﬁ ﬂ ﬃ ﬄ ﬅ ﬆ' => 'ff fi fl ffi ffl st st',
       # Punctuation
       '[a] {b} c\\d|e' => '(a) (b) c/d/e',
@@ -161,6 +161,8 @@ RSpec.describe SEPA::Charset do
       "\u0301a x\u0333 ❤\uFE0F" => 'a x .',
       # Blank results
       '«»' => '',
+      '王小明' => '',
+      'أحمد - محمد' => '',
       "\u200B" => '',
       "\u00A0\u202F" => '',
       nil => nil,

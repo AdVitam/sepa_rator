@@ -27,12 +27,12 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: `:de`, `:at` and `:ch` (credit transfers) without `version:` need their companion gem
 - **BREAKING**: `requested_date` defaults to today (credit transfer) or tomorrow (direct debit); 1999-01-01 is refused
 - **BREAKING**: unknown visible characters become `.` instead of being removed
-- **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles
-- **BREAKING**: structured and hybrid addresses require a town
+- **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles, mandate references included
+- **BREAKING**: structured and hybrid addresses require a town, and an address needs more than a country
 - **BREAKING**: `message_identification` refuses `|`, `creation_date_time` requires a full ISO 8601 date and time
 - **BREAKING**: values that were ignored are refused: `initiation_source_provider` without a name, a reference type or issuer without reference, unknown keys in nested hashes, account fields of `original_creditor_account`
 - **BREAKING**: transactions are frozen by `add_transaction`, `transactions` and `grouped_transactions` are frozen collections, texts are frozen strings
-- **BREAKING**: a text the character set empties is refused
+- **BREAKING**: a text the character set empties, or leaves without any of its letters and digits, is refused
 - **BREAKING**: a field missing from the schema raises `SEPA::SchemaValidationError` in `to_xml`, no longer `SEPA::ValidationError`
 - **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written in `OrgnlDbtrAcct` (current EPC rulebook), except in `iso.pain.008.002.02` and `iso.pain.008.003.02`
 - **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
@@ -51,7 +51,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 ### Removed
 
-- **BREAKING**: profile `capabilities`, `supports?`, `accept_transaction`, `extras`, `aliases:` and the `min_amount`, `requires_bic` and address features; the XSD and `SEPA::Rules` replace them
+- **BREAKING**: profile `capabilities`, `supports?`, `accepts?`, `accept_transaction`, `extras`, `aliases:`, `ProfileFeatures#merge` and `#[]`, `Builders::Context#group` and the `min_amount`, `requires_bic` and address features; the XSD and `SEPA::Rules` replace them
 - **BREAKING**: `SEPA::BICValidator::V03_REGEX` and `V09_REGEX`, replaced by `REGEX`
 - **BREAKING**: builders duplicated between credit transfers and direct debits, replaced by `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction`
 - **BREAKING**: `SEPA::DebtorAddress` and `SEPA::CreditorAddress`, replaced by `SEPA::Address`
@@ -63,7 +63,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Large amounts are written exactly instead of being rounded through a float
 - CFONB profiles accept addresses made of address lines only
 - SPS credit transfers without a debtor BIC are valid
-- A bank known by its LEI only is also written as `NOTPROVIDED`, as the EPC requires
+- Your bank, or the debtor's in a direct debit, is also written as `NOTPROVIDED` when only its LEI is known, as the EPC requires
 - Umlauts in decomposed Unicode are kept where the profile allows them
 - Binary strings are read as UTF-8, invalid bytes become `.` instead of being removed
 - A `Hash` or an object of the wrong class given as an address, contact or account raises `SEPA::ValidationError` instead of `NoMethodError`

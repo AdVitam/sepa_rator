@@ -110,10 +110,6 @@ Layout/LineLength:
   Exclude:
     - 'spec/**/*'
 
-Naming/MethodParameterName:
-  AllowedNames:
-    - t
-
 Style/ClassAndModuleChildren:
   Enabled: false
 

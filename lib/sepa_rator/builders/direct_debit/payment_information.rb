@@ -30,7 +30,7 @@ module SEPA
           XmlBuilder.build_party(builder, :Cdtr, account.name, account.address, account.contact_details)
           XmlBuilder.build_iban_account(builder, :CdtrAcct, account.iban)
           builder.CdtrAgt do
-            XmlBuilder.build_financial_institution(builder, profile, bic: account.bic, clearing_id: account.clearing_id, lei: account.agent_lei)
+            XmlBuilder.build_financial_institution(builder, profile, account, clearing_id: account.clearing_id)
           end
         end
       end

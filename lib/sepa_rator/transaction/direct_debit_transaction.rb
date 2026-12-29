@@ -62,9 +62,13 @@ module SEPA
     end
 
     def references
-      return super unless creditor_account
-
-      super.merge(creditor_account.references.transform_keys { |field| "creditor_account.#{field}" })
+      {
+        **super,
+        mandate_id: mandate_id,
+        original_mandate_id: original_mandate_id,
+        'creditor_account.creditor_identifier' => creditor_account&.creditor_identifier,
+        'original_creditor_account.creditor_identifier' => original_creditor_account&.creditor_identifier
+      }
     end
 
     def postal_addresses

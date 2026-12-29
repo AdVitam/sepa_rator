@@ -2,8 +2,7 @@
 
 module SEPA
   module Rules
-    # EPC230-15: no leading, trailing or double slash. Mandate and structured
-    # creditor references are out of its scope.
+    # EPC230-15: no leading, trailing or double slash. Structured creditor references are exempt.
     class References < Base
       FORBIDDEN = %r{\A/|//|/\z}
 

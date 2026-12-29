@@ -20,17 +20,16 @@ module SEPA
 
     # A blank `text`, `verbatim` or `nested` value becomes nil. A blank code, identifier or
     # date stays, for the validation to refuse: dropping it could change the payment.
-    def convert(*attributes, **options)
-      kind = options.fetch(:to)
-      raise ArgumentError, "Converter '#{kind}' does not exist!" unless KINDS.include?(kind)
+    def convert(*attributes, to:)
+      raise ArgumentError, "Converter '#{to}' does not exist!" unless KINDS.include?(to)
 
       attr_reader(*attributes)
 
-      self.converted_attributes = converted_attributes.merge(attributes.to_h { |attribute| [attribute, kind] }).freeze
+      self.converted_attributes = converted_attributes.merge(attributes.to_h { |attribute| [attribute, to] }).freeze
       attributes.each do |attribute|
         define_method(:"#{attribute}=") do |value|
-          Converter.refuse_opaque(attribute, value) unless kind == :nested
-          instance_variable_set(:"@#{attribute}", Converter.public_send(kind, value))
+          Converter.refuse_opaque(attribute, value) unless to == :nested
+          instance_variable_set(:"@#{attribute}", Converter.public_send(to, value))
         end
       end
     end
@@ -48,7 +47,7 @@ module SEPA
       # A collection, or an object without a text of its own, would be written in its Ruby form.
       def refuse_opaque(attribute, value)
         return if value.nil? || value.is_a?(String)
-        return unless value.is_a?(Enumerable) || value.to_s.start_with?('#<')
+        return unless value.respond_to?(:to_h) || value.to_s.start_with?('#<')
 
         raise SEPA::ValidationError, "#{attribute} must be a single value, got #{value.class}"
       end
