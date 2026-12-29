@@ -41,10 +41,14 @@ module SEPA
   end
 
   class SchemaValidationError < Error
+    # @return [Array<String>] raw XSD messages; they can carry personal data
     attr_reader :validation_errors
+    # @return [Array<String>] `EndToEndId` of the transactions the XSD rejects
+    attr_reader :transaction_references
 
-    def initialize(message, validation_errors = [])
+    def initialize(message, validation_errors = [], transaction_references: [])
       @validation_errors = validation_errors
+      @transaction_references = transaction_references
       super(message)
     end
   end

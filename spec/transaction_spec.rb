@@ -6,14 +6,21 @@ RSpec.describe SEPA::Transaction do
   describe :new do
     it 'has default for reference' do
       expect(SEPA::Transaction.new.reference).to eq('NOTPROVIDED')
+      expect(SEPA::Transaction.new(reference: '  ').reference).to eq('NOTPROVIDED')
     end
 
-    it 'has default for requested_date' do
-      expect(SEPA::Transaction.new.requested_date).to eq(Date.new(1999, 1, 1))
+    it 'falls back to the default reference when the character set leaves nothing of it' do
+      charset = instance_double(SEPA::Charset, text: nil, identifier: nil)
+
+      expect(SEPA::Transaction.new(reference: '€').apply_charset(charset).reference).to eq('NOTPROVIDED')
     end
 
     it 'has default for batch_booking' do
       expect(SEPA::Transaction.new.batch_booking).to be(true)
+    end
+
+    it 'has default for currency' do
+      expect(SEPA::Transaction.new(currency: '').currency).to eq('EUR')
     end
   end
 
@@ -43,17 +50,17 @@ RSpec.describe SEPA::Transaction do
     end
 
     it 'does not accept invalid value' do
-      expect(SEPA::Transaction).not_to accept('', 'invalid', for: :bic)
+      expect(SEPA::Transaction).not_to accept('invalid', for: :bic)
     end
   end
 
   context 'Amount' do
     it 'accepts valid value' do
-      expect(SEPA::Transaction).to accept(0.01, 1, 100, 100.00, 99.99, 999_999_999.99, BigDecimal('10'), '42', '42.51', '42.512', 1.23456, for: :amount)
+      expect(SEPA::Transaction).to accept(0.01, 1, 100, 100.00, 99.99, 1_000_000_000_000, BigDecimal('10'), '42', '42.51', '42.512', 1.23456, for: :amount)
     end
 
     it 'does not accept invalid value' do
-      expect(SEPA::Transaction).not_to accept(nil, 0, -3, 'xz', 1_000_000_000, for: :amount)
+      expect(SEPA::Transaction).not_to accept(nil, '', 0, -3, 0.001, 'xz', for: :amount)
     end
   end
 
@@ -63,7 +70,7 @@ RSpec.describe SEPA::Transaction do
     end
 
     it 'does not accept invalid value' do
-      expect(SEPA::Transaction).not_to accept('', 'X' * 36, for: :reference)
+      expect(SEPA::Transaction).not_to accept('X' * 36, for: :reference)
     end
   end
 
@@ -73,7 +80,40 @@ RSpec.describe SEPA::Transaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::Transaction).not_to accept('', 'X' * 141, for: :remittance_information)
+      expect(SEPA::Transaction).not_to accept('X' * 141, for: :remittance_information)
+    end
+  end
+
+  context 'Structured remittance information' do
+    let(:reference) { 'RF18539007547034' }
+
+    it 'drops the blank lines of additional_remittance_information' do
+      transaction = SEPA::Transaction.new(additional_remittance_information: ['Invoice 1', '', nil, ' ', 42])
+
+      expect(transaction.additional_remittance_information).to eq(['Invoice 1', '42'])
+    end
+
+    it 'has no additional_remittance_information when every line is blank' do
+      expect(SEPA::Transaction.new(additional_remittance_information: ['', ' ']).additional_remittance_information).to be_nil
+      expect(SEPA::Transaction.new(additional_remittance_information: []).additional_remittance_information).to be_nil
+    end
+
+    it 'does not accept invalid additional_remittance_information' do
+      expect(SEPA::Transaction).not_to accept('text', %w[1 2 3 4], ['X' * 141], for: :additional_remittance_information)
+    end
+
+    it 'does not lose a reference type or an issuer given without a reference' do
+      %i[structured_remittance_reference_type structured_remittance_issuer].each do |field|
+        expect(SEPA::Transaction.new(field => 'SCOR').errors_on(:structured_remittance_information)).not_to be_empty
+        expect(SEPA::Transaction.new(field => 'SCOR', structured_remittance_information: reference).errors_on(:structured_remittance_information)).to be_empty
+      end
+    end
+
+    it 'excludes unstructured remittance information, unless one of them is blank' do
+      fields = { remittance_information: 'Invoice 1', structured_remittance_information: reference }
+
+      expect(SEPA::Transaction.new(fields).errors_on(:base)).not_to be_empty
+      fields.each_key { |field| expect(SEPA::Transaction.new(fields.merge(field => '')).errors_on(:base)).to be_empty }
     end
   end
 
@@ -83,7 +123,7 @@ RSpec.describe SEPA::Transaction do
     end
 
     it 'does not allow invalid values' do
-      expect(SEPA::Transaction).not_to accept('', 'EURO', 'ABCDEF', for: :currency)
+      expect(SEPA::Transaction).not_to accept('EURO', 'eur', 'ABCDEF', for: :currency)
     end
   end
 
@@ -104,7 +144,6 @@ RSpec.describe SEPA::Transaction do
 
     it 'does not accept invalid UETR' do
       expect(SEPA::Transaction).not_to accept(
-        '',
         'not-a-uuid',
         '550e8400-e29b-31d4-a716-446655440000', # v3, not v4
         '550E8400-E29B-41D4-A716-446655440000', # uppercase

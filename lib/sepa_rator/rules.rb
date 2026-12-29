@@ -1,0 +1,21 @@
+# frozen_string_literal: true
+
+require 'sepa_rator/rules/base'
+require 'sepa_rator/rules/payment'
+require 'sepa_rator/rules/postal_address'
+require 'sepa_rator/rules/references'
+require 'sepa_rator/rules/single_initiating_party'
+require 'sepa_rator/rules/swiss'
+
+module SEPA
+  module Rules
+    ANY_ADDRESS = PostalAddress.new(unstructured: true)
+    TOWN_REQUIRED = PostalAddress.new(unstructured: false)
+
+    # EPC rulebook; `*_WITH_TOWN` for communities that no longer take unstructured addresses.
+    SEPA_TRANSFER = [Payment.new(Payment::SEPA_TRANSFER), References.new, ANY_ADDRESS].freeze
+    SEPA_TRANSFER_WITH_TOWN = [Payment.new(Payment::SEPA_TRANSFER), References.new, TOWN_REQUIRED].freeze
+    SEPA_COLLECTION = [Payment.new(Payment::SEPA_COLLECTION), References.new, ANY_ADDRESS].freeze
+    SEPA_COLLECTION_WITH_TOWN = [Payment.new(Payment::SEPA_COLLECTION), References.new, TOWN_REQUIRED].freeze
+  end
+end

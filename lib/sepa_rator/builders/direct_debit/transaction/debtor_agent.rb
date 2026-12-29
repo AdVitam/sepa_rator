@@ -6,12 +6,7 @@ module SEPA
       module Transaction
         class DebtorAgent < Stage
           def call
-            builder.DbtrAgt do
-              XmlBuilder.build_agent_bic(
-                builder, transaction.bic, profile,
-                lei: transaction.agent_lei
-              )
-            end
+            builder.DbtrAgt { XmlBuilder.build_financial_institution(builder, profile, bic: transaction.bic, lei: transaction.agent_lei) }
           end
         end
       end

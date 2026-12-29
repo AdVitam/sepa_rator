@@ -18,7 +18,7 @@ RSpec.describe SEPA::CreditTransfer do
     it 'defaults to the generic EPC SCT profile when no profile/country is given' do
       sct = SEPA::CreditTransfer.new(name: SEPA::TestData::DEBTOR_NAME, iban: SEPA::TestData::DEBTOR_IBAN,
                                      bic: SEPA::TestData::DEBTOR_BIC)
-      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_13)
+      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_09)
     end
 
     it 'rejects a DirectDebit profile' do
@@ -26,32 +26,6 @@ RSpec.describe SEPA::CreditTransfer do
         SEPA::CreditTransfer.new(profile: SEPA::Profiles::ISO::SDD_02, name: 'x', iban: SEPA::TestData::DEBTOR_IBAN,
                                  bic: SEPA::TestData::DEBTOR_BIC)
       end.to raise_error(ArgumentError, /direct_debit/)
-    end
-
-    context 'account-vs-profile validation' do
-      it 'rejects an account with agent_lei on a non-LEI profile' do
-        expect do
-          SEPA::CreditTransfer.new(profile: sct_03, name: SEPA::TestData::DEBTOR_NAME,
-                                   bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN,
-                                   agent_lei: SEPA::TestData::LEI)
-        end.to raise_error(SEPA::ValidationError, /account\.agent_lei requires capability :agent_lei/)
-      end
-
-      it 'rejects an account with initiating_party_lei on a non-LEI profile' do
-        expect do
-          SEPA::CreditTransfer.new(profile: sct_03, name: SEPA::TestData::DEBTOR_NAME,
-                                   bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN,
-                                   initiating_party_lei: SEPA::TestData::LEI)
-        end.to raise_error(SEPA::ValidationError, /account\.initiating_party_lei requires capability :lei/)
-      end
-
-      it 'accepts agent_lei on a LEI-capable profile (v09)' do
-        expect do
-          SEPA::CreditTransfer.new(profile: sct_09, name: SEPA::TestData::DEBTOR_NAME,
-                                   bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN,
-                                   agent_lei: SEPA::TestData::LEI)
-        end.not_to raise_error
-      end
     end
   end
 
@@ -68,11 +42,16 @@ RSpec.describe SEPA::CreditTransfer do
       end.to raise_error(SEPA::ValidationError)
     end
 
-    it 'rejects a transaction requiring a capability the profile does not advertise' do
-      sct = build_ct(sct_03) # no :uetr capability
-      expect do
-        sct.add_transaction(credit_transfer_transaction(uetr: '550e8400-e29b-41d4-a716-446655440000'))
-      end.to raise_error(SEPA::ValidationError, /transaction\.uetr requires capability :uetr/)
+    it 'stores a deep-frozen copy' do
+      address = SEPA::CreditorAddress.new(country_code: 'CH', town_name: 'Bern')
+      sct = credit_transfer_message
+      sct.add_transaction(credit_transfer_transaction(creditor_address: address))
+      transaction = sct.transactions.first
+
+      expect { transaction.currency = 'CHF' }.to raise_error(FrozenError)
+      expect { transaction.creditor_address.town_name = 'Basel' }.to raise_error(FrozenError)
+      expect { address.town_name = 'Basel' }.not_to raise_error
+      expect(sct.to_xml).to have_xml('//Cdtr/PstlAdr/TwnNm', 'Bern')
     end
   end
 
@@ -86,23 +65,28 @@ RSpec.describe SEPA::CreditTransfer do
       end
     end
 
-    context 'profile re-validation on mutated state (fail-safe)' do
-      it 'catches a post-insertion mutation that breaks EPC currency rule' do
-        sct = SEPA::CreditTransfer.new(
-          profile: SEPA::Profiles::EPC::SCT_13, name: SEPA::TestData::DEBTOR_NAME,
-          bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN
-        )
-        sct.add_transaction(credit_transfer_transaction)
-        sct.transactions.first.currency = 'CHF'
-        expect { sct.to_xml }.to raise_error(SEPA::ValidationError, /not compatible/)
-      end
+    context 'with an account changed after construction' do
+      it 'applies the profile rules and the schema again' do
+        sct = build_ct(SEPA::Profiles::EPC::SCT_09) { |m| m.add_transaction(credit_transfer_transaction) }
+        sct.account.initiating_party_identifier = 'A//B'
+        expect { sct.to_xml }.to raise_error(SEPA::ValidationError, /account\.initiating_party_identifier/)
 
-      it 'catches an account field mutated to an incompatible value' do
-        sct = SEPA::CreditTransfer.new(profile: sct_03, name: SEPA::TestData::DEBTOR_NAME,
-                                       bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN)
-        sct.add_transaction(credit_transfer_transaction)
-        sct.account.agent_lei = SEPA::TestData::LEI
-        expect { sct.to_xml }.to raise_error(SEPA::ValidationError, /account\.agent_lei requires capability :agent_lei/)
+        sct.account.initiating_party_identifier = 'AB'
+        sct.account.name = nil
+        expect { sct.to_xml }.to raise_error(SEPA::ValidationError, /name/i)
+      end
+    end
+
+    context 'with a transaction the schema rejects' do
+      it 'names the transaction' do
+        sct = build_ct(sct_03) do |m|
+          m.add_transaction(credit_transfer_transaction(reference: 'GOOD'))
+          m.add_transaction(credit_transfer_transaction(reference: 'BAD', uetr: '550e8400-e29b-41d4-a716-446655440000'))
+        end
+
+        expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError, /transaction BAD: .*UETR/) { |error|
+          expect(error.transaction_references).to eq(%w[BAD])
+        }
       end
     end
 
@@ -156,9 +140,9 @@ RSpec.describe SEPA::CreditTransfer do
           end
         end
 
-        it 'fails at construction for pain.001.002.03 (requires BIC)' do
-          expect { build_ct(sct_epc_002_03, bic: nil, &setup) }
-            .to raise_error(SEPA::ValidationError, /missing the required BIC/)
+        it 'is rejected by the pain.001.002.03 schema, which requires a BIC' do
+          expect { build_ct(sct_epc_002_03, bic: nil, &setup).to_xml }
+            .to raise_error(SEPA::SchemaValidationError, /FinInstnId|Othr|BIC/)
         end
       end
 
@@ -246,7 +230,7 @@ RSpec.describe SEPA::CreditTransfer do
         end
 
         it 'contains <ReqdExctnDt>' do
-          expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/ReqdExctnDt', Date.new(1999, 1, 1).iso8601)
+          expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/ReqdExctnDt', Date.current.iso8601)
         end
 
         it 'contains <PmtMtd>' do
@@ -669,10 +653,6 @@ RSpec.describe SEPA::CreditTransfer do
           .to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/CdtTrfTxInf/PmtId/UETR',
                        '550e8400-e29b-41d4-a716-446655440000')
       end
-
-      it 'is rejected by pain.001.001.03 at add_transaction time' do
-        expect { build_ct(sct_03, &setup) }.to raise_error(SEPA::ValidationError, /transaction\.uetr requires capability :uetr/)
-      end
     end
 
     context 'with purpose_code' do
@@ -838,11 +818,6 @@ RSpec.describe SEPA::CreditTransfer do
         expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/GrpHdr/InitnSrc/Nm', 'MyApp')
         expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/GrpHdr/InitnSrc/Prvdr', 'Advitam')
       end
-
-      it 'is rejected at assignment for v03 (InitnSrc is v13-only)' do
-        expect { build_ct(sct_03, &setup) }
-          .to raise_error(SEPA::ValidationError, /initiation_source_name requires capability :initiation_source, not supported by this profile/)
-      end
     end
 
     context 'with InstrForDbtrAgt at PmtInf level (v09/v13)' do
@@ -860,10 +835,6 @@ RSpec.describe SEPA::CreditTransfer do
       it 'contains InstrForDbtrAgt in PmtInf' do
         expect(build_ct(sct_09, &setup).to_xml)
           .to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/InstrForDbtrAgt', 'Please process urgently')
-      end
-
-      it 'is rejected at add_transaction time for v03' do
-        expect { build_ct(sct_03, &setup) }.to raise_error(SEPA::ValidationError, /transaction\.debtor_agent_instruction requires capability :pmtinf_debtor_agent_instruction/)
       end
     end
 
@@ -887,12 +858,6 @@ RSpec.describe SEPA::CreditTransfer do
         expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/CdtTrfTxInf/MndtRltdInf/MndtId', 'MNDT-2024-001')
         expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/CdtTrfTxInf/MndtRltdInf/DtOfSgntr', '2024-01-15')
         expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/CdtTrfTxInf/MndtRltdInf/Frqcy/Tp', 'MNTH')
-      end
-
-      %i[sct_03 sct_09].each do |profile_key|
-        it "is rejected at add_transaction time for #{profile_key}" do
-          expect { build_ct(send(profile_key), &setup) }.to raise_error(SEPA::ValidationError, /transaction\.credit_transfer_mandate_id requires capability :mandate_related_info/)
-        end
       end
     end
 
@@ -957,10 +922,6 @@ RSpec.describe SEPA::CreditTransfer do
         expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/CdtTrfTxInf/InstrForDbtrAgt/Cd', 'URGP')
         expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/CdtTrfTxInf/InstrForDbtrAgt/InstrInf',
                                 'Please process')
-      end
-
-      it 'is rejected at add_transaction time for v03' do
-        expect { build_ct(sct_03, &setup) }.to raise_error(SEPA::ValidationError, /not compatible/)
       end
     end
 
@@ -1179,15 +1140,11 @@ RSpec.describe SEPA::CreditTransfer do
         expect(sct.transactions.first.name).to eq('Jose + Co')
       end
 
-      it 'converts values assigned after admission' do
+      it 'converts account values assigned after construction' do
         sct = build_ct(SEPA::Profiles::EPC::SCT_09) { |m| m.add_transaction(credit_transfer_transaction) }
         sct.account.name = 'A & B_C@x'
-        sct.transactions.first.name = 'Zoë & Co'
 
-        xml = sct.to_xml
-
-        expect(xml).to have_xml("#{base}/Dbtr/Nm", 'A + B-C(at)x')
-        expect(xml).to have_xml("#{base}/CdtTrfTxInf/Cdtr/Nm", 'Zoe + Co')
+        expect(sct.to_xml).to have_xml("#{base}/Dbtr/Nm", 'A + B-C(at)x')
       end
     end
 
@@ -1210,11 +1167,6 @@ RSpec.describe SEPA::CreditTransfer do
       it 'places LEI after BICFI in DbtrAgt' do
         xml = build_ct(sct_09, account_attrs, &setup).to_xml
         expect(xml.index('BICFI')).to be < xml.index('LEI')
-      end
-
-      it 'rejects an account with agent_lei for a v03 profile at construction' do
-        expect { build_ct(sct_03, account_attrs) }
-          .to raise_error(SEPA::ValidationError, /account\.agent_lei requires capability :agent_lei/)
       end
     end
 

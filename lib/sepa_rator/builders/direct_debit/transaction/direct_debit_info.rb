@@ -46,16 +46,9 @@ module SEPA
             original = transaction.original_creditor_account
             builder.OrgnlCdtrSchmeId do
               builder.Nm(original.name) if original.name
-              next unless original.creditor_identifier
-
-              builder.Id do
-                builder.PrvtId do
-                  builder.Othr do
-                    builder.Id(original.creditor_identifier)
-                    builder.SchmeNm { builder.Prtry('SEPA') }
-                  end
-                end
-              end
+              XmlBuilder.build_postal_address(builder, original.address)
+              XmlBuilder.build_creditor_identifier(builder, original.creditor_identifier) if original.creditor_identifier
+              XmlBuilder.build_contact_details(builder, original.contact_details)
             end
           end
         end

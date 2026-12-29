@@ -4,7 +4,6 @@ require 'spec_helper'
 
 class DummyTransaction < SEPA::Transaction
   def valid? = true
-  def compatible_with?(_profile) = true
 end
 
 class DummyMessage < SEPA::Message
@@ -23,11 +22,9 @@ DUMMY_PROFILE = SEPA::Profile.new(
   namespace: 'urn:dummy',
   features: SEPA::ProfileFeatures.default,
   validators: [].freeze,
-  capabilities: [].freeze,
   transaction_stages: [].freeze,
   payment_info_stages: [].freeze,
-  group_header_stages: [].freeze,
-  accept_transaction: nil
+  group_header_stages: [].freeze
 )
 
 RSpec.describe SEPA::Message do
@@ -84,6 +81,7 @@ RSpec.describe SEPA::Message do
         ['my_MESSAGE_ID/123', # contains underscore
          '',                  # blank string
          'üöäß',              # non-ASCII chars
+         'A|B',
          '1' * 36].each do |arg| # too long
           expect do
             subject.message_identification = arg
@@ -116,23 +114,30 @@ RSpec.describe SEPA::Message do
 
     describe 'setter' do
       it 'accepts date time strings' do
-        ['2017-01-05T12:28:52', '2017-01-05T12:28:52Z', '2017-01-05 12:28:52', '2017-01-05T12:28:52+01:00'].each do |valid_dt|
+        ['2017-01-05T12:28:52', '2017-01-05T12:28:52Z', '2017-01-05T12:28:52.123Z', '2017-01-05T12:28:52+01:00'].each do |valid_dt|
           subject.creation_date_time = valid_dt
           expect(subject.creation_date_time).to eq(valid_dt)
         end
       end
 
+      it 'accepts a Time and a DateTime' do
+        [Time.utc(2017, 1, 5, 12, 28, 52), DateTime.new(2017, 1, 5, 12, 28, 52)].each do |value|
+          subject.creation_date_time = value
+          expect(subject.creation_date_time).to eq(value.iso8601)
+        end
+      end
+
       it 'denies invalid string' do
-        ['an arbitrary string',
-         ''].each do |arg|
+        ['an arbitrary string', '', '2017-01-05 12:28:52', "x\n2017-01-05T12:28:52", '2017-01-05T12:28:52 and more'].each do |arg|
           expect do
             subject.creation_date_time = arg
           end.to raise_error(ArgumentError)
         end
       end
 
-      it 'denies argument other than String' do
+      it 'denies any other type' do
         [123,
+         Date.new(2017, 1, 5),
          nil,
          :foo].each do |arg|
           expect do

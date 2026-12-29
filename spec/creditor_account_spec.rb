@@ -38,7 +38,7 @@ RSpec.describe SEPA::CreditorAccount do
     end
 
     it 'does not accept invalid BIC' do
-      expect(SEPA::CreditorAccount).not_to accept('invalid', '', for: :initiating_party_bic)
+      expect(SEPA::CreditorAccount).not_to accept('invalid', for: :initiating_party_bic)
     end
   end
 end

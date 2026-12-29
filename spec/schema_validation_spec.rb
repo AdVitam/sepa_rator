@@ -18,17 +18,28 @@ RSpec.describe SEPA::SchemaValidation do
   end
 
   describe '#validate_final_document!' do
-    it 'keeps the element name and redacts long values' do
+    def error_for(element, value)
       sct = credit_transfer_message(profile: SEPA::Profiles::ISO::SCT_09)
       sct.add_transaction(credit_transfer_transaction)
       document = Nokogiri::XML(sct.to_xml)
-      document.at_xpath('//xmlns:Cdtr/xmlns:Nm').content = 'X' * 200
+      document.at_xpath("//xmlns:CdtTrfTxInf//xmlns:#{element}").content = value
+      validator.send(:validate_final_document!, document, SEPA::Profiles::ISO::SCT_09)
+    rescue SEPA::SchemaValidationError => e
+      e
+    end
 
-      expect { validator.send(:validate_final_document!, document, SEPA::Profiles::ISO::SCT_09) }
-        .to raise_error(SEPA::SchemaValidationError) { |error|
-          expect(error.message).to include("Element 'Nm'", "'[REDACTED]'")
-          expect(error.message).not_to include('X' * 20, 'urn:iso')
-        }
+    it 'names the element and the transaction, and redacts long values, apostrophes included' do
+      ['X' * 40, "#{'X' * 25}' is #{'X' * 25}"].each do |value|
+        error = error_for('IBAN', value)
+
+        expect(error.message).to include('transaction XYZ-1234/123', "Element 'IBAN'", "The value '[REDACTED]' is not accepted")
+        expect(error.message).not_to match(/X{20}|urn:iso/)
+        expect(error.transaction_references).to eq(['XYZ-1234/123'])
+      end
+    end
+
+    it 'keeps short values' do
+      expect(error_for('BICFI', 'invalid').message).to include("The value 'invalid' is not accepted")
     end
   end
 

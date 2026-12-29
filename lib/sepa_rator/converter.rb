@@ -2,50 +2,75 @@
 
 module SEPA
   module Converter
-    KINDS = %i[text identifier code decimal].freeze
+    KINDS = %i[text identifier code decimal date nested].freeze
+    CHARSET_KINDS = %i[text identifier nested].freeze
+    NESTED_TEXTS = %i[additional_remittance_information name type type_proprietary information instruction_info].freeze
+    ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
 
+    # Defines accessors whose writer turns a blank value into nil.
     def convert(*attributes, **options)
-      to = options.fetch(:to)
-      raise ArgumentError, "Converter '#{to}' does not exist!" unless KINDS.include?(to)
+      kind = options.fetch(:to)
+      raise ArgumentError, "Converter '#{kind}' does not exist!" unless KINDS.include?(kind)
 
-      include InstanceMethods
+      attr_reader(*attributes)
 
-      converted_attributes[to]&.concat(attributes)
       attributes.each do |attribute|
-        define_method "#{attribute}=" do |value|
-          instance_variable_set("@#{attribute}", to == :decimal ? convert_decimal(value) : Charset.sanitize(value))
-        end
+        charset_attributes[attribute] = kind if CHARSET_KINDS.include?(kind)
+        define_method(:"#{attribute}=") { |value| instance_variable_set(:"@#{attribute}", Converter.public_send(kind, value)) }
       end
     end
 
-    def text_attributes
-      inherited_attributes(:text)
+    # @return [Hash{Symbol => Symbol}] kind of each attribute the profile's character set applies to
+    def charset_attributes
+      @charset_attributes ||= superclass.respond_to?(:charset_attributes) ? superclass.charset_attributes.dup : {}
     end
 
-    def identifier_attributes
-      inherited_attributes(:identifier)
-    end
+    class << self
+      def text(value) = Charset.sanitize(value)
+      alias identifier text
+      alias code text
 
-    private
-
-    def converted_attributes
-      @converted_attributes ||= { text: [], identifier: [] }
-    end
-
-    def inherited_attributes(kind)
-      parent = superclass.respond_to?(:text_attributes) ? superclass.public_send(:"#{kind}_attributes") : []
-      (parent + converted_attributes[kind]).freeze
-    end
-
-    module InstanceMethods
-      def convert_decimal(value)
+      def decimal(value)
         return unless value
 
         value = BigDecimal(value.to_s, exception: false)
+        value.round(2) if value&.finite? && value.positive?
+      end
 
-        return unless value&.finite? && value.positive?
+      # Leaves anything that is not a date as is, for the validation to report.
+      def date(value)
+        return value.respond_to?(:to_date) ? value.to_date : value unless value.is_a?(String)
 
-        value.round(2)
+        value = text(value)
+        value&.match?(ISO_DATE) ? Date.iso8601(value) : value
+      rescue Date::Error
+        value
+      end
+
+      def nested(value)
+        copy(value) do |entry, key|
+          case key
+          when :date then date(entry)
+          when :value then entry.is_a?(Numeric) ? entry : text(entry).freeze
+          else text(entry).freeze
+          end
+        end
+      end
+
+      def nested_charset(value, attribute, charset)
+        copy(value, attribute) { |entry, key| NESTED_TEXTS.include?(key) ? charset.text(entry).freeze : entry }
+      end
+
+      private
+
+      # Frozen copy of nested arrays and hashes, without their blank entries.
+      def copy(value, key = nil, &)
+        result = case value
+                 when Array then value.filter_map { |entry| copy(entry, key, &) }
+                 when Hash then value.to_h { |name, entry| [name.to_s.to_sym, copy(entry, name.to_s.to_sym, &)] }.compact
+                 else return yield(value, key)
+                 end
+        result.freeze unless result.empty?
       end
     end
   end

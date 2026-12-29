@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 module SEPA
-  # Stateless XML fragments shared by builder stages; only `build_agent_bic` and
-  # `build_initiating_party` depend on the profile (BIC tag, `InitgPty` layout).
+  # Stateless XML fragments shared by several builder stages.
   module XmlBuilder
     module_function
 
@@ -56,55 +55,38 @@ module SEPA
       end
     end
 
-    def build_initiating_party(builder, account, profile)
-      builder.InitgPty do
-        if profile.features.exclusive_initiating_party
-          account.initiating_party_identifiers.empty? ? builder.Nm(account.name) : account.initiating_party_id(builder, profile)
-        else
-          builder.Nm(account.name)
-          account.initiating_party_id(builder, profile)
-          build_contact_details(builder, account.contact_details)
-        end
+    def build_party(builder, tag, name, address, contact_details)
+      builder.__send__(tag) do
+        builder.Nm(name)
+        build_postal_address(builder, address)
+        build_contact_details(builder, contact_details)
       end
     end
 
-    def build_agent_bic(builder, bic, profile, fallback: true, lei: nil)
+    def build_financial_institution(builder, profile, bic:, lei:, clearing_id: nil)
       builder.FinInstnId do
-        # XSD sequence: BICFI/BIC → ClrSysMmbId → LEI → Nm → PstlAdr → Othr
         builder.__send__(profile.features.bic_tag, bic) if bic
+        build_clearing_member(builder, clearing_id, profile.features.clearing_system) if clearing_id
         builder.LEI(lei) if lei
-        if !bic && !lei && fallback
+        builder.Othr { builder.Id('NOTPROVIDED') } unless bic || clearing_id || lei
+      end
+    end
+
+    def build_clearing_member(builder, clearing_id, clearing_system)
+      builder.ClrSysMmbId do
+        builder.ClrSysId { builder.Cd(clearing_system) } if clearing_system
+        builder.MmbId(clearing_id)
+      end
+    end
+
+    def build_creditor_identifier(builder, creditor_identifier)
+      builder.Id do
+        builder.PrvtId do
           builder.Othr do
-            builder.Id('NOTPROVIDED')
+            builder.Id(creditor_identifier)
+            builder.SchmeNm { builder.Prtry('SEPA') }
           end
         end
-      end
-    end
-
-    def build_remittance_information(builder, transaction)
-      has_structured = transaction.structured_remittance_information || transaction.additional_remittance_information
-      return unless transaction.remittance_information || has_structured
-
-      builder.RmtInf do
-        if has_structured
-          builder.Strd do
-            build_creditor_reference_information(builder, transaction) if transaction.structured_remittance_information
-            Array(transaction.additional_remittance_information).each { |info| builder.AddtlRmtInf(info) }
-          end
-        else
-          builder.Ustrd(transaction.remittance_information)
-        end
-      end
-    end
-
-    def build_creditor_reference_information(builder, transaction)
-      builder.CdtrRefInf do
-        ref_type = transaction.structured_remittance_reference_type || 'SCOR'
-        builder.Tp do
-          builder.CdOrPrtry { builder.Cd(ref_type) }
-          builder.Issr(transaction.structured_remittance_issuer) if transaction.structured_remittance_issuer
-        end
-        builder.Ref(transaction.structured_remittance_information)
       end
     end
 
@@ -126,12 +108,6 @@ module SEPA
       end
     end
 
-    def build_purpose(builder, purpose_code)
-      return unless purpose_code
-
-      builder.Purp { builder.Cd(purpose_code) }
-    end
-
     def build_iban_account(builder, tag, iban)
       builder.__send__(tag) do
         builder.Id do
@@ -140,8 +116,10 @@ module SEPA
       end
     end
 
+    # Exact decimal notation, at least 2 decimals: excess digits are left for the XSD to reject.
     def format_amount(value)
-      format('%.2f', value)
+      units, decimals = BigDecimal(value.to_s).to_s('F').split('.')
+      "#{units}.#{decimals.ljust(2, '0')}"
     end
   end
 end

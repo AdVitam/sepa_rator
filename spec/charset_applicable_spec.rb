@@ -1,0 +1,59 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+RSpec.describe SEPA::CharsetApplicable do
+  let(:address) { SEPA::DebtorAddress.new(country_code: 'DE', town_name: 'München') }
+  let(:contact) { SEPA::ContactDetails.new(name: 'José', other_contacts: [{ channel_type: 'SKPE', id: 'josé' }]) }
+  let(:creditor_account) do
+    SEPA::CreditorAccount.new(name: 'Gläubiger', iban: SEPA::TestData::DEBTOR_IBAN, creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER,
+                              address: SEPA::Address.new(country_code: 'DE', town_name: 'Köln'))
+  end
+  let(:attributes) do
+    direct_debit_transaction(name: +'Müller', reference: +'REF-1', debtor_address: address, debtor_contact_details: contact, creditor_account: creditor_account)
+  end
+  let(:transaction) do
+    message = direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08)
+    message.add_transaction(attributes)
+    message.transactions.first
+  end
+
+  it 'freezes the added transaction with everything it holds' do
+    expect { transaction.name = 'Other' }.to raise_error(FrozenError)
+    expect { transaction.name << 'x' }.to raise_error(FrozenError)
+    expect { transaction.debtor_address.town_name = 'Berlin' }.to raise_error(FrozenError)
+    expect { transaction.debtor_contact_details.other_contacts.first[:id] = 'x' }.to raise_error(FrozenError)
+    expect { transaction.creditor_account.name = 'Other' }.to raise_error(FrozenError)
+    expect { transaction.creditor_account.address.town_name = 'Berlin' }.to raise_error(FrozenError)
+  end
+
+  it 'leaves the objects of the caller unchanged and mutable' do
+    expect(transaction.name).to eq('Muller')
+    expect(transaction.debtor_address.town_name).to eq('Munchen')
+
+    expect(attributes[:name]).to eq('Müller')
+    expect(address.town_name).to eq('München')
+    expect(contact.name).to eq('José')
+    expect(creditor_account.address.town_name).to eq('Köln')
+    expect([attributes[:name], attributes[:reference], address, contact, creditor_account, creditor_account.address]).to all(satisfy { |object| !object.frozen? })
+
+    address.town_name = 'Berlin'
+    expect(transaction.debtor_address.town_name).to eq('Munchen')
+  end
+
+  it 'applies the character set to the texts of nested values, not to their codes' do
+    transaction = SEPA::CreditTransferTransaction.new(
+      additional_remittance_information: ['Café'],
+      instructions_for_creditor_agent: [{ code: 'CHQB', instruction_info: 'Chèque' }],
+      regulatory_reportings: [{ indicator: 'CRED', authority: { name: 'Autorité', country: 'FR' },
+                                details: [{ type_proprietary: 'Déclaré', code: 'É', information: %w[Détail] }] }]
+    ).apply_charset(SEPA::Charset::EPC)
+
+    expect(transaction.additional_remittance_information).to eq(['Cafe'])
+    expect(transaction.instructions_for_creditor_agent).to eq([{ code: 'CHQB', instruction_info: 'Cheque' }])
+    expect(transaction.regulatory_reportings).to eq(
+      [{ indicator: 'CRED', authority: { name: 'Autorite', country: 'FR' },
+         details: [{ type_proprietary: 'Declare', code: 'É', information: %w[Detail] }] }]
+    )
+  end
+end

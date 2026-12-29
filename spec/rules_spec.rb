@@ -1,0 +1,104 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+RSpec.describe SEPA::Rules do
+  def transfer(profile, attributes) = credit_transfer_message(profile: profile).add_transaction(credit_transfer_transaction(attributes))
+  def collect(profile, attributes) = direct_debit_message(profile: profile).add_transaction(direct_debit_transaction(attributes))
+
+  shared_examples 'a payment rule' do |action, accepted:, rejected:|
+    accepted.each do |attributes|
+      it("accepts #{attributes}") { expect { public_send(action, profile, attributes) }.not_to raise_error }
+    end
+
+    rejected.each do |attributes, message|
+      it("rejects #{attributes}") { expect { public_send(action, profile, attributes) }.to raise_error(SEPA::ValidationError, message) }
+    end
+  end
+
+  %w[epc.sct.09 cfonb.sct.09 nl.sct.09 dk.sct.09.gbic5 at.sct.09 epc.sct.03 iso.pain.001.003.03].each do |id|
+    describe "SEPA credit transfer in #{id}" do
+      let(:profile) { SEPA::ProfileRegistry[id] }
+
+      it_behaves_like 'a payment rule', :transfer,
+                      accepted: [{}, { charge_bearer: 'SLEV' }, { local_instrument: 'INST' }, { amount: '0.01' }, { amount: '999999999.99' }],
+                      rejected: {
+                        { currency: 'CHF', service_level: 'SEPA' } => /currency "CHF" is not allowed, expected "EUR"/,
+                        { service_level: 'URGP' } => /service_level "URGP" is not allowed, expected "SEPA"/,
+                        { service_level: nil } => /service_level nil is not allowed/,
+                        { local_instrument: 'ITP' } => /local_instrument "ITP" is not allowed, expected nil or "INST"/,
+                        { charge_bearer: 'SHAR' } => /charge_bearer "SHAR" is not allowed/,
+                        { clearing_id: '12345' } => /clearing_id "12345" is not allowed/,
+                        { amount: '1000000000' } => /amount 1000000000\.0 is not allowed, expected 0\.01\.\.999999999\.99/
+                      }
+    end
+  end
+
+  %w[epc.sdd.08 cfonb.sdd.08 nl.sdd.08 dk.sdd.08.gbic5 at.sdd.08 sps.sdd.08 gb.sdd.08 iso.pain.008.003.02].each do |id|
+    describe "SEPA direct debit in #{id}" do
+      let(:profile) { SEPA::ProfileRegistry[id] }
+
+      it_behaves_like 'a payment rule', :collect,
+                      accepted: [{}, { local_instrument: 'B2B' }, { charge_bearer: 'SLEV' }, { sequence_type: 'RCUR' }],
+                      rejected: {
+                        { currency: 'CHF' } => /currency "CHF" is not allowed/,
+                        { local_instrument: 'COR1' } => /local_instrument "COR1" is not allowed/,
+                        { sequence_type: 'RPRE' } => /sequence_type "RPRE" is not allowed/,
+                        { instruction_priority: 'HIGH' } => /instruction_priority "HIGH" is not allowed/,
+                        { charge_bearer: 'SHAR' } => /charge_bearer "SHAR" is not allowed/,
+                        { amount: '1000000000' } => /amount/
+                      }
+    end
+  end
+
+  it 'names the profile in the error' do
+    expect { transfer(SEPA::Profiles::EPC::SCT_09, currency: 'CHF') }.to raise_error(SEPA::ValidationError, /\A\[epc\.sct\.09\] /)
+  end
+
+  it 'leaves the amount to the schema outside the SEPA scheme' do
+    sct = build_ct(SEPA::Profiles::ISO::SCT_09) { |m| m.add_transaction(credit_transfer_transaction(currency: 'CHF', amount: '1000000000.00')) }
+
+    expect(sct.to_xml).to have_xml('//CdtTrfTxInf/Amt/InstdAmt', '1000000000.00')
+  end
+
+  describe SEPA::Rules::References do
+    let(:profile) { SEPA::Profiles::EPC::SCT_09 }
+
+    ['/REF', 'REF/', 'RE//F'].each do |value|
+      it "rejects #{value} in every reference" do
+        expect { transfer(profile, reference: value) }.to raise_error(SEPA::ValidationError, /reference must not start or end/)
+        expect { transfer(profile, instruction: value) }.to raise_error(SEPA::ValidationError, /instruction must not/)
+        expect { credit_transfer_message(profile: profile, initiating_party_identifier: value) }
+          .to raise_error(SEPA::ValidationError, /account\.initiating_party_identifier must not/)
+      end
+
+      it "rejects #{value} as message_identification" do
+        sct = build_ct(profile) { |m| m.add_transaction(credit_transfer_transaction) }
+        sct.message_identification = value
+
+        expect { sct.to_xml }.to raise_error(SEPA::ValidationError, /message_identification must not/)
+      end
+    end
+
+    it 'accepts a slash inside a reference, and anything in a mandate or creditor reference' do
+      expect { transfer(profile, reference: 'A/B', remittance_information: nil, structured_remittance_information: 'A//B') }.not_to raise_error
+      expect { collect(SEPA::Profiles::EPC::SDD_08, mandate_id: 'M//1') }.not_to raise_error
+    end
+  end
+
+  describe SEPA::Rules::PostalAddress do
+    let(:without_town) { { country_code: 'FR', street_name: 'rue de Rivoli' } }
+
+    it 'checks the account, the counterparty and the creditor override' do
+      expect { credit_transfer_message(profile: SEPA::Profiles::CFONB::SCT_09, address: SEPA::DebtorAddress.new(without_town)) }
+        .to raise_error(SEPA::ValidationError, /account\.address must include town_name/)
+      expect { transfer(SEPA::Profiles::CFONB::SCT_09, creditor_address: SEPA::CreditorAddress.new(without_town)) }
+        .to raise_error(SEPA::ValidationError, /creditor_address must include town_name/)
+
+      override = SEPA::CreditorAccount.new(name: 'Creditor Inc.', bic: 'RABONL2U', iban: 'NL08RABO0135742099',
+                                           creditor_identifier: 'NL53ZZZ091734220000', address: SEPA::CreditorAddress.new(without_town))
+      expect { collect(SEPA::Profiles::CFONB::SDD_08, creditor_account: override) }
+        .to raise_error(SEPA::ValidationError, /creditor_account\.address must include town_name/)
+    end
+  end
+end

@@ -8,84 +8,63 @@ national variants (CFONB for France, DK/DFÜ for Germany, …) first-class.
 
 ## Features
 
-- **Credit Transfer** (`pain.001`) and **Direct Debit** (`pain.008`) across 7 profile families (see table below)
-- Resolves the right profile from a simple `country: :fr` hint — falls back to generic EPC for unlisted countries
-- Full XSD validation on every generated XML
-- Postal addresses, contact details, LEI, regulatory reporting
-- Flexible charge bearer (SLEV, DEBT, CRED, SHAR)
-- Mandate amendment support (original mandate ID, debtor account, creditor scheme)
-
-**pain** = **Pa**yment **In**itiation (ISO 20022).
-
-## Supported schemas & profiles
-
-| Family | Namespace | Country hint | Credit Transfer (pain.001) | Direct Debit (pain.008) |
-|---|---|---|---|---|
-| ISO (raw XSD) | `Profiles::ISO` | — | `SCT_03`, `SCT_09`, `SCT_13`, `SCT_EPC_002_03`, `SCT_EPC_003_03` | `SDD_02`, `SDD_08`, `SDD_12`, `SDD_EPC_002_02`, `SDD_EPC_003_02` |
-| EPC SEPA | `Profiles::EPC` | _(SEPA fallback)_ | `SCT_03`, `SCT_09`, `SCT_13` | `SDD_02`, `SDD_08`, `SDD_12` |
-| CFONB 🇫🇷 | `Profiles::CFONB` | `country: :fr` | `SCT_03`, `SCT_09`, `SCT_13` | `SDD_02`, `SDD_08`, `SDD_12` |
-| DK / DFÜ 🇩🇪 | `Profiles::DK` | `country: :de` | `SCT_03_GBIC3`, `SCT_09_GBIC5`, `SCT_13_GBIC5` | `SDD_02_GBIC3`, `SDD_08_GBIC5`, `SDD_12_GBIC5` |
-| SPS 🇨🇭 | `Profiles::SPS` | `country: :ch` | `SCT_03`, `SCT_09`, `SCT_13` | `SDD_02`, `SDD_08`, `SDD_12` |
-| GB 🇬🇧 | `Profiles::GB` | `country: :gb` | `SCT_03`, `SCT_09`, `SCT_13` | `SDD_02`, `SDD_08`, `SDD_12` |
-| AT / PSA 🇦🇹 | `Profiles::AT` | `country: :at` | `SCT_03`, `SCT_09`, `SCT_13` | `SDD_02`, `SDD_08`, `SDD_12` |
-| NL 🇳🇱 | `Profiles::NL` | `country: :nl` | `SCT_03`, `SCT_09`, `SCT_13` | `SDD_02`, `SDD_08`, `SDD_12` |
-
-For the full per-profile detail (XSD, constraints, capabilities), see [DOCUMENTATION.md](DOCUMENTATION.md#supported-profiles-and-schemas). Adding a new country is a single file in `lib/sepa_rator/profiles/` plus entries in `lib/sepa_rator/profiles/country_defaults.rb`.
+- **Credit transfers** (`pain.001`), instant ones included, and **direct debits** (`pain.008`)
+- National rules picked from a `country: :fr` hint: characters, addresses, amounts, instruments
+- Every file is validated against its XSD: a value is either written or rejected with an error, never lost
+- Postal addresses, contact details, LEI, UETR, mandate amendments, regulatory reporting, Swiss QR references
 
 ## Requirements
 
 - Ruby 3.3+ (tested up to 4.1)
 - ActiveModel and ActiveSupport 7.0+ (tested up to 8.1)
+- Nokogiri 1.17+
 
 ## Installation
 
 ```ruby
-gem 'sepa_rator', '~> 2.0'
+gem 'sepa_rator', '~> 3.0'
 ```
 
-### Country-specific schemas
+German, Austrian and Swiss files are validated against a national XSD, shipped in a companion gem:
 
-The core gem ships only the ISO baseline XSDs, which cover the ISO, EPC, CFONB, GB and NL profiles. Profiles validated against a national XSD variant need a companion gem:
+```ruby
+gem 'sepa_rator-dk'  # country: :de
+gem 'sepa_rator-at'  # country: :at
+gem 'sepa_rator-sps' # country: :ch, credit transfers
+```
 
-| Profiles | Companion gem |
-|---|---|
-| `at.*` (PSA 🇦🇹) | `gem 'sepa_rator-at'` |
-| `dk.*` (DK/GBIC 🇩🇪) | `gem 'sepa_rator-dk'` |
-| `sps.*` (SPS 🇨🇭) | `gem 'sepa_rator-sps'` |
-
-Bundler auto-requires them; no further setup needed. Without the gem, generating XML for such a profile raises a `SEPA::Error` naming the gem to add. Custom schema directories can also be registered with `SEPA.register_schema_root(path)`.
+Bundler loads them, no setup needed. Upgrading from 2.x? Read
+[the list of breaking changes](DOCUMENTATION.md#upgrading-from-2x).
 
 ## Quick start
 
-### The simplest possible Credit Transfer
-
-No profile, no country, no schema name — defaults to the latest EPC SEPA profile:
+### Credit transfer
 
 ```ruby
 sct = SEPA::CreditTransfer.new(
   name: 'Acme Ltd',
   bic:  'BNPAFRPPXXX',
-  iban: 'FR7612345678901234567890123'
+  iban: 'FR7630006000011234567890189'
 )
 
 sct.add_transaction(
-  name:   'Supplier GmbH',
-  iban:   'DE21500500009876543210',
-  amount: 102.50,
-  reference: 'INV-123',
+  name:                   'Supplier GmbH',
+  iban:                   'DE21500500009876543210',
+  amount:                 102.50,
+  reference:              'INV-123',
   remittance_information: 'Invoice 123'
 )
 
 xml = sct.to_xml
 ```
 
-### The simplest possible Direct Debit
+### Direct debit
 
 ```ruby
 sdd = SEPA::DirectDebit.new(
   name:                'Acme Ltd',
   bic:                 'BNPAFRPPXXX',
-  iban:                'FR7612345678901234567890123',
+  iban:                'FR7630006000011234567890189',
   creditor_identifier: 'FR72ZZZ123456'
 )
 
@@ -101,95 +80,67 @@ sdd.add_transaction(
 xml = sdd.to_xml
 ```
 
-## The 4-level public API
+`add_transaction` raises `SEPA::ValidationError` on invalid data, `to_xml` raises
+`SEPA::SchemaValidationError` when the XSD rejects the file (see [Errors](DOCUMENTATION.md#errors)).
 
-`sepa_rator` exposes a progressive API: the simpler path covers 90 % of use
-cases; the explicit path is there when you need it.
+## Choosing a profile
 
-### Level 0 — defaults (generic SEPA)
+A profile holds the XSD and the rules a file must follow. By default it is the generic EPC (SEPA) one.
 
-Do nothing special and get the latest EPC SEPA profile
-(`pain.001.001.13` for credit transfer, `pain.008.001.12` for direct debit):
+### By country
 
-```ruby
-SEPA::CreditTransfer.new(name: ..., iban: ..., bic: ...)
-SEPA::DirectDebit.new(name: ..., iban: ..., bic: ..., creditor_identifier: ...)
-```
-
-### Level 1 — hint by country
-
-The country code is **the country of the bank that will receive and process
-your XML file** — your own bank for credit transfers, the creditor's bank for
-direct debits. It is **not** the country of the beneficiary.
-
-> Example: a company with a French bank pays Italian and German suppliers.
-> The file goes to the French bank, so write `country: :fr`. The suppliers'
-> IBANs can be from any SEPA country.
+`country:` is the country of **the bank that receives and processes the file**, your own bank, not the
+beneficiary's or the payer's. A company with a French bank writes `country: :fr`, even to pay German suppliers.
 
 ```ruby
-SEPA::CreditTransfer.new(country: :fr, name: ..., iban: ..., bic: ...)
-# → SEPA::Profiles::CFONB::SCT_13
-
-SEPA::DirectDebit.new(country: :de, name: ..., iban: ..., bic: ...,
-                      creditor_identifier: ...)
-# → SEPA::Profiles::DK::SDD_12_GBIC5
+SEPA::CreditTransfer.new(country: :fr, name: 'Acme SAS', iban: 'FR7630006000011234567890189')
+# => SEPA::Profiles::CFONB::SCT_09
 ```
 
-Countries without a dedicated profile (e.g. `:it`, `:es`, `:be`) fall back
-to the generic EPC profile automatically.
+| `country:` | Namespace | Rules |
+|---|---|---|
+| _none_, or any other SEPA country | `SEPA::Profiles::EPC` | EPC rulebook |
+| `:fr` 🇫🇷 | `SEPA::Profiles::CFONB` | CFONB |
+| `:de` 🇩🇪 | `SEPA::Profiles::DK` | Deutsche Kreditwirtschaft (GBIC) |
+| `:at` 🇦🇹 | `SEPA::Profiles::AT` | PSA |
+| `:ch` 🇨🇭 | `SEPA::Profiles::SPS` | Swiss Payment Standards, CHF and EUR |
+| `:gb` 🇬🇧 | `SEPA::Profiles::GB` | SEPA in EUR, CHAPS in GBP |
+| `:nl` 🇳🇱 | `SEPA::Profiles::NL` | Betaalvereniging Nederland |
 
-### Level 2 — country + version
+A country outside the SEPA area raises `SEPA::UnknownCountryError`.
 
-If your bank hasn't upgraded to the latest ISO version yet, pin the version:
+### By version
+
+| | Credit transfer | Direct debit |
+|---|---|---|
+| `:latest` (default): in force in the EPC, CFONB, DK and SIX guides | `:v09` | `:v08` |
+| Previous version | `:v03` | `:v02` |
+| Newer, only if your bank asks for it | `:v13` | `:v12` |
 
 ```ruby
-SEPA::CreditTransfer.new(country: :fr, version: :v09, ...)
-# → SEPA::Profiles::CFONB::SCT_09
+SEPA::CreditTransfer.new(country: :fr, version: :v03, name: 'Acme SAS', iban: 'FR7630006000011234567890189')
+# => SEPA::Profiles::CFONB::SCT_03
 ```
 
-Supported version symbols:
+An unknown version raises `SEPA::UnsupportedVersionError`, which lists the available ones.
 
-| Family          | Versions                |
-|-----------------|-------------------------|
-| `credit_transfer` | `:v09`, `:v13`, `:latest` |
-| `direct_debit`    | `:v08`, `:v12`, `:latest` |
-
-Requesting an unknown version raises `SEPA::UnsupportedVersionError` with
-the list of available versions.
-
-The older EPC AOS schemas (`pain.001.002.03`, `pain.001.003.03`,
-`pain.008.002.02`, `pain.008.003.02`) are not exposed through the
-`country:` / `version:` API — use Level 3 (explicit
-`SEPA::Profiles::ISO::*` constants) if you need them.
-
-### Level 3 — explicit profile (power user)
-
-Pass a `SEPA::Profile` constant directly when you need a specific variant:
+### By constant
 
 ```ruby
 SEPA::CreditTransfer.new(
   profile: SEPA::Profiles::DK::SCT_09_GBIC5,
-  name: ..., iban: ..., bic: ...
+  name: 'Acme GmbH', iban: 'DE21500500009876543210'
 )
 ```
 
-`profile:` is mutually exclusive with `country:` / `version:` — passing
-both raises `ArgumentError`.
-
-## Reusing validators
-
-```ruby
-class BankAccount < ActiveRecord::Base
-  validates_with SEPA::IBANValidator, field_name: :iban
-  validates_with SEPA::BICValidator,  field_name: :bic
-  validates_with SEPA::LEIValidator,  field_name: :agent_lei
-end
-```
+Each namespace has `SCT_03`, `SCT_09`, `SCT_13`, `SDD_02`, `SDD_08` and `SDD_12`; the DK ones end with `_GBIC3` (`03`,
+`02`) or `_GBIC5`. `profile:` cannot be combined with `country:` or `version:`. It is the only way to reach
+[your own profiles](DOCUMENTATION.md#custom-profiles) and `SEPA::Profiles::ISO`, which holds the raw ISO schemas and the
+old EPC ones (`SCT_EPC_002_03`, `SCT_EPC_003_03`, `SDD_EPC_002_02`, `SDD_EPC_003_02`).
 
 ## Documentation
 
-For the full list of options (addresses, charge bearer, amendment info,
-regulatory reporting, LEI, contact details, etc.), see
+All the fields, the national rules, addresses, characters, errors and custom profiles:
 [DOCUMENTATION.md](DOCUMENTATION.md).
 
 ## Changelog

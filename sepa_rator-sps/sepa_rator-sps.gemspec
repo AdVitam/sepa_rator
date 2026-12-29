@@ -6,8 +6,8 @@ Gem::Specification.new do |s|
   s.name          = 'sepa_rator-sps'
   s.version       = SEPA::VERSION
   s.authors       = ['AdVitam']
-  s.description   = 'Swiss Payment Standards (SPS) XSD schemas for sepa_rator. ' \
-                    'Required to validate the sps.* profiles.'
+  s.description   = 'Swiss Payment Standards (SPS) XSD schema for sepa_rator. ' \
+                    'Required to validate the sps.sct.09 profile.'
   s.summary       = 'Swiss XSD schemas for sepa_rator'
   s.homepage      = 'https://github.com/AdVitam/sepa_rator'
   s.license       = 'MIT'
@@ -24,5 +24,5 @@ Gem::Specification.new do |s|
 
   s.required_ruby_version = '>= 3.3'
 
-  s.add_dependency 'sepa_rator', '~> 2.0'
+  s.add_dependency 'sepa_rator', '~> 3.0'
 end

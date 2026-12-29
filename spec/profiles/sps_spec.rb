@@ -3,260 +3,135 @@
 require 'spec_helper'
 
 RSpec.describe SEPA::Profiles::SPS do
-  describe 'SCT 09' do
-    let(:profile) { described_class::SCT_09 }
+  let(:profile) { described_class::SCT_09 }
+  let(:iban) { 'CH9300762011623852957' }
+  let(:qr_iban) { 'CH4431999123000889012' }
+  let(:qr_reference) { '210000000003139471430009017' }
+  let(:domestic) { { currency: 'CHF', service_level: nil, bic: nil, iban: iban } }
 
-    def fresh_sct(**overrides)
-      SEPA::CreditTransfer.new(profile: profile, name: SEPA::TestData::DEBTOR_NAME,
-                               bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN,
-                               **overrides)
-    end
+  def transfer(attributes, account = {}, profile: self.profile)
+    build_ct(profile, account) { |sct| sct.add_transaction(credit_transfer_transaction(attributes)) }
+  end
 
-    it 'composes from ISO SCT 09 (not EPC)' do
-      expect(profile.iso_schema).to eq 'pain.001.001.09'
-      expect(profile.transaction_stages).to eq(SEPA::Profiles::ISO::SCT_09.transaction_stages)
-    end
+  describe 'payment types' do
+    it 'accepts domestic payments in CHF and EUR, up to 9 999 999 999.99, with any charge bearer' do
+      %w[CHF EUR].product([nil, 'DEBT', 'CRED', 'SHAR', 'SLEV']).each do |currency, charge_bearer|
+        xml = transfer({ **domestic, currency: currency, charge_bearer: charge_bearer, amount: '9999999999.99' }).to_xml
 
-    it 'uses the Swiss XSD' do
-      expect(profile.xsd_path).to eq 'sps/pain.001.001.09.ch.03.xsd'
-    end
-
-    it 'requires structured addresses' do
-      expect(profile.features.requires_structured_address).to be true
-    end
-
-    it 'requires country code on addresses' do
-      expect(profile.features.requires_country_code_on_address).to be true
-    end
-
-    it 'accepts EUR transactions' do
-      sct = fresh_sct
-      expect do
-        sct.add_transaction(credit_transfer_transaction(currency: 'EUR'))
-      end.not_to raise_error
-    end
-
-    it 'accepts CHF transactions' do
-      sct = fresh_sct
-      expect do
-        sct.add_transaction(credit_transfer_transaction(currency: 'CHF', service_level: nil))
-      end.not_to raise_error
-    end
-
-    it 'rejects GBP transactions' do
-      sct = fresh_sct
-      expect do
-        sct.add_transaction(credit_transfer_transaction(currency: 'GBP', service_level: nil))
-      end.to raise_error(SEPA::ValidationError, /not compatible/)
-    end
-
-    it 'rejects SHAR charge bearer' do
-      sct = fresh_sct
-      expect do
-        sct.add_transaction(credit_transfer_transaction(charge_bearer: 'SHAR'))
-      end.to raise_error(SEPA::ValidationError, /not compatible/)
-    end
-
-    it 'rejects an AdrLine-only creditor address' do
-      sct = fresh_sct
-      address = SEPA::CreditorAddress.new(country_code: 'CH',
-                                          address_line1: 'Musterstrasse 123',
-                                          address_line2: '1234 Musterstadt')
-      expect do
-        sct.add_transaction(credit_transfer_transaction(creditor_address: address))
-      end.to raise_error(SEPA::ValidationError, /structured fields/)
-    end
-
-    it 'rejects a structured address without country code' do
-      sct = fresh_sct
-      address = SEPA::CreditorAddress.new(street_name: 'Musterstrasse', building_number: '123',
-                                          post_code: '1234', town_name: 'Musterstadt')
-      expect do
-        sct.add_transaction(credit_transfer_transaction(creditor_address: address))
-      end.to raise_error(SEPA::ValidationError, /[Cc]ountry code/)
-    end
-
-    it 'accepts a structured address with country code' do
-      sct = fresh_sct
-      expect do
-        sct.add_transaction(credit_transfer_transaction(
-                              creditor_address: SEPA::CreditorAddress.new(
-                                country_code: 'CH', street_name: 'Musterstrasse', building_number: '123',
-                                post_code: '1234', town_name: 'Musterstadt'
-                              )
-                            ))
-      end.not_to raise_error
-    end
-
-    it 'converts texts with the SPS charset' do
-      xml = charset_credit_transfer_xml(profile, country_code: 'CH')
-
-      expect(profile.features.charset).to eq SEPA::Charset::SPS
-      expect_charset_xml(xml, name: 'José García & Co.', remittance: 'Café é', reference: 'Ref-1')
-    end
-
-    it 'generates valid XML against the Swiss XSD' do
-      sct = fresh_sct
-      sct.add_transaction(credit_transfer_transaction(
-                            creditor_address: SEPA::CreditorAddress.new(
-                              country_code: 'CH', street_name: 'Musterstrasse', building_number: '123',
-                              town_name: 'Musterstadt', post_code: '1234'
-                            )
-                          ))
-      expect(sct.to_xml).to validate_against('sps/pain.001.001.09.ch.03.xsd')
-    end
-
-    context 'account-level address' do
-      it 'rejects an account address without country code' do
-        expect do
-          SEPA::CreditTransfer.new(
-            profile: profile, name: SEPA::TestData::DEBTOR_NAME,
-            bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN,
-            address: SEPA::Address.new(street_name: 'Musterstrasse',
-                                       post_code: '1234', town_name: 'Musterstadt')
-          )
-        end.to raise_error(SEPA::ValidationError, /[Cc]ountry code/)
+        expect(xml).to validate_against(profile.xsd_path)
       end
+    end
 
-      it 'accepts a structured account address with country code' do
-        expect do
-          SEPA::CreditTransfer.new(
-            profile: profile, name: SEPA::TestData::DEBTOR_NAME,
-            bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN,
-            address: SEPA::Address.new(country_code: 'CH', street_name: 'Musterstrasse',
-                                       post_code: '1234', town_name: 'Musterstadt')
-          )
-        end.not_to raise_error
+    it 'accepts a SEPA payment in EUR with SLEV or SHAR' do
+      %w[SLEV SHAR].each { |bearer| expect(transfer({ charge_bearer: bearer }).to_xml).to validate_against(profile.xsd_path) }
+      expect { transfer({ charge_bearer: 'DEBT' }) }.to raise_error(SEPA::ValidationError, /charge_bearer "DEBT"/)
+    end
+
+    it 'rejects the SEPA service level in CHF' do
+      expect { transfer({ **domestic, service_level: 'SEPA' }) }.to raise_error(SEPA::ValidationError, /service_level "SEPA"/)
+    end
+
+    it 'rejects other currencies and larger amounts' do
+      expect { transfer({ **domestic, currency: 'GBP' }) }.to raise_error(SEPA::ValidationError, /currency "GBP" is not allowed, expected "EUR" or "CHF"/)
+      expect { transfer({ **domestic, amount: '10000000000' }) }.to raise_error(SEPA::ValidationError, /amount/)
+    end
+
+    it 'accepts CHF without a BIC in every version' do
+      [described_class::SCT_03, described_class::SCT_13].each do |profile|
+        expect(transfer(domestic, profile: profile).to_xml).to validate_against(profile.xsd_path)
       end
     end
   end
 
-  describe 'SCT 03' do
-    let(:profile) { described_class::SCT_03 }
-
-    it 'composes from ISO SCT 03' do
-      expect(profile.iso_schema).to eq 'pain.001.001.03'
+  describe 'QR reference' do
+    let(:qr_payment) do
+      { **domestic, iban: qr_iban, remittance_information: nil,
+                    structured_remittance_information: qr_reference, structured_remittance_reference_type: 'QRR' }
     end
 
-    it 'accepts CHF transactions' do
-      sct = SEPA::CreditTransfer.new(profile: profile, name: SEPA::TestData::DEBTOR_NAME,
-                                     bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN)
-      expect do
-        sct.add_transaction(credit_transfer_transaction(currency: 'CHF', service_level: nil))
-      end.not_to raise_error
+    it 'goes in Prtry with a QR-IBAN' do
+      xml = transfer(qr_payment).to_xml
+
+      expect(xml).to validate_against(profile.xsd_path)
+      expect(xml).to have_xml('//CdtrRefInf/Tp/CdOrPrtry/Prtry', 'QRR')
+      expect(xml).to have_xml('//CdtrRefInf/Ref', qr_reference)
     end
 
-    it 'generates valid XML against the ISO v03 XSD' do
-      sct = SEPA::CreditTransfer.new(profile: profile, name: SEPA::TestData::DEBTOR_NAME,
-                                     bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN)
-      sct.add_transaction(credit_transfer_transaction)
-      expect(sct.to_xml).to validate_against('pain.001.001.03.xsd')
-    end
-  end
-
-  describe 'SCT 13' do
-    let(:profile) { described_class::SCT_13 }
-
-    it 'composes from ISO SCT 13' do
-      expect(profile.iso_schema).to eq 'pain.001.001.13'
+    it 'requires a QR-IBAN' do
+      expect { transfer({ **qr_payment, iban: iban }) }.to raise_error(SEPA::ValidationError, /requires a QR-IBAN/)
     end
 
-    it 'generates valid XML against the ISO v13 XSD' do
-      sct = SEPA::CreditTransfer.new(profile: profile, name: SEPA::TestData::DEBTOR_NAME,
-                                     bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN)
-      sct.add_transaction(credit_transfer_transaction(
-                            creditor_address: SEPA::CreditorAddress.new(
-                              country_code: 'CH', street_name: 'Musterstrasse', building_number: '123',
-                              town_name: 'Musterstadt', post_code: '1234'
-                            )
-                          ))
-      expect(sct.to_xml).to validate_against('pain.001.001.13.xsd')
-    end
-  end
-
-  describe 'SDD 08' do
-    let(:profile) { described_class::SDD_08 }
-
-    it 'composes from ISO SDD 08' do
-      expect(profile.iso_schema).to eq 'pain.008.001.08'
+    it 'checks the length and the check digit' do
+      %w[210000000003139471430009018 21000000000313947143000901 RF18539007547034].each do |reference|
+        expect { transfer({ **qr_payment, structured_remittance_information: reference }) }
+          .to raise_error(SEPA::ValidationError, /not a valid QR reference/)
+      end
     end
 
-    it 'requires structured addresses' do
-      sdd = direct_debit_message(profile: profile)
-      address = SEPA::DebtorAddress.new(country_code: 'CH', address_line1: 'Musterstrasse 1')
-      expect do
-        sdd.add_transaction(direct_debit_transaction(debtor_address: address))
-      end.to raise_error(SEPA::ValidationError, /structured fields/)
+    it 'is not allowed in a SEPA payment' do
+      expect { transfer({ **qr_payment, currency: 'EUR', service_level: 'SEPA' }) }
+        .to raise_error(SEPA::ValidationError, /not allowed in a SEPA payment/)
     end
 
-    it 'rejects CHF direct debits (SEPA SDD is EUR-only)' do
-      sdd = direct_debit_message(profile: profile)
-      expect do
-        sdd.add_transaction(direct_debit_transaction(currency: 'CHF'))
-      end.to raise_error(SEPA::ValidationError, /not compatible/)
+    it 'is required by a QR-IBAN' do
+      expect { transfer({ **domestic, iban: qr_iban }) }.to raise_error(SEPA::ValidationError, /iban is a QR-IBAN/)
+      expect { transfer({ **qr_payment, structured_remittance_information: 'RF18539007547034', structured_remittance_reference_type: 'SCOR' }) }
+        .to raise_error(SEPA::ValidationError, /iban is a QR-IBAN/)
     end
 
-    it 'generates valid XML' do
-      sdd = direct_debit_message(profile: profile)
-      sdd.add_transaction(direct_debit_transaction(
-                            debtor_address: SEPA::DebtorAddress.new(
-                              country_code: 'CH', street_name: 'Musterstrasse', building_number: '1',
-                              town_name: 'Bern', post_code: '3001'
-                            )
-                          ))
-      expect(sdd.to_xml).to validate_against('pain.008.001.08.xsd')
+    it 'leaves a creditor reference (SCOR) to ordinary IBANs' do
+      xml = transfer({ **qr_payment, iban: iban, structured_remittance_information: 'RF18539007547034', structured_remittance_reference_type: 'SCOR' }).to_xml
+
+      expect(xml).to validate_against(profile.xsd_path)
+      expect(xml).to have_xml('//CdtrRefInf/Tp/CdOrPrtry/Cd', 'SCOR')
     end
   end
 
-  describe 'SDD 02' do
-    let(:profile) { described_class::SDD_02 }
+  it 'rejects a QR-IBAN as the debtor account' do
+    expect { transfer(domestic, { iban: qr_iban }) }.to raise_error(SEPA::ValidationError, /account\.iban must not be a QR-IBAN/)
+    expect(SEPA::CreditTransfer.new(country: :ch, name: 'Debtor')).not_to be_valid
+  end
 
-    it 'composes from ISO SDD 02' do
-      expect(profile.iso_schema).to eq 'pain.008.001.02'
+  describe 'agents without a BIC' do
+    it 'derives the debtor bank code from its CH/LI IBAN' do
+      xml = transfer(domestic, { iban: iban, bic: nil }).to_xml
+
+      expect(xml).to validate_against(profile.xsd_path)
+      expect(xml).to have_xml('//DbtrAgt/FinInstnId/ClrSysMmbId/ClrSysId/Cd', 'CHBCC')
+      expect(xml).to have_xml('//DbtrAgt/FinInstnId/ClrSysMmbId/MmbId', /\A0?0762\z|\A762\z/)
     end
 
-    it 'generates valid XML against the ISO v02 XSD' do
-      sdd = direct_debit_message(profile: profile)
-      sdd.add_transaction(direct_debit_transaction)
-      expect(sdd.to_xml).to validate_against('pain.008.001.02.xsd')
+    it 'writes an explicit clearing_id for either agent' do
+      xml = transfer({ **domestic, clearing_id: '9000' }, { iban: iban, bic: nil, clearing_id: '762' }).to_xml
+
+      expect(xml).to validate_against(profile.xsd_path)
+      expect(xml).to have_xml('//DbtrAgt/FinInstnId/ClrSysMmbId/MmbId', '762')
+      expect(xml).to have_xml('//CdtrAgt/FinInstnId/ClrSysMmbId/MmbId', '9000')
     end
   end
 
-  describe 'profile ids' do
-    it 'registers all SPS profiles in the registry' do
-      expect(SEPA::ProfileRegistry['sps.sct.03']).to equal(described_class::SCT_03)
-      expect(SEPA::ProfileRegistry['sps.sct.09']).to equal(described_class::SCT_09)
-      expect(SEPA::ProfileRegistry['sps.sct.13']).to equal(described_class::SCT_13)
-      expect(SEPA::ProfileRegistry['sps.sdd.02']).to equal(described_class::SDD_02)
-      expect(SEPA::ProfileRegistry['sps.sdd.08']).to equal(described_class::SDD_08)
-      expect(SEPA::ProfileRegistry['sps.sdd.12']).to equal(described_class::SDD_12)
-    end
+  it 'rejects a BIC with a clearing_id' do
+    expect { transfer({ **domestic, bic: 'POFICHBEXXX', clearing_id: '9000' }) }
+      .to raise_error(SEPA::ValidationError, /bic and clearing_id are mutually exclusive/)
+    expect { transfer(domestic, { iban: iban, bic: 'POFICHBEXXX', clearing_id: '762' }) }
+      .to raise_error(SEPA::ValidationError, /account\.bic and account\.clearing_id/)
   end
 
-  describe 'country_defaults resolution' do
-    it 'resolves country: :ch, version: :latest to SPS SCT_13' do
-      sct = SEPA::CreditTransfer.new(country: :ch, name: SEPA::TestData::DEBTOR_NAME,
-                                     bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN)
-      expect(sct.profile).to equal(described_class::SCT_13)
-    end
+  it 'writes an instant payment, in CHF only' do
+    %w[INST ITP].each do |local_instrument|
+      xml = transfer({ **domestic, local_instrument: local_instrument }).to_xml
 
-    it 'resolves country: :ch, version: :v09 to SPS SCT_09' do
-      sct = SEPA::CreditTransfer.new(country: :ch, version: :v09, name: SEPA::TestData::DEBTOR_NAME,
-                                     bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN)
-      expect(sct.profile).to equal(described_class::SCT_09)
+      expect(xml).to validate_against(profile.xsd_path)
+      expect(xml).to have_xml('//PmtTpInf/LclInstrm/Cd', local_instrument)
     end
+    expect { transfer({ **domestic, currency: 'EUR', local_instrument: 'INST' }) }
+      .to raise_error(SEPA::ValidationError, /local_instrument "INST" is not allowed/)
+  end
 
-    it 'resolves country: :ch, version: :v03 to SPS SCT_03' do
-      sct = SEPA::CreditTransfer.new(country: :ch, version: :v03, name: SEPA::TestData::DEBTOR_NAME,
-                                     bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN)
-      expect(sct.profile).to equal(described_class::SCT_03)
-    end
+  it 'rejects an address without a country code' do
+    address = SEPA::CreditorAddress.new(street_name: 'Musterstrasse', post_code: '1234', town_name: 'Musterstadt')
 
-    it 'resolves country: :ch for direct debit to SPS SDD_12' do
-      sdd = SEPA::DirectDebit.new(country: :ch, name: SEPA::TestData::CREDITOR_NAME,
-                                  bic: SEPA::TestData::DEBTOR_BIC, iban: SEPA::TestData::DEBTOR_IBAN,
-                                  creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER)
-      expect(sdd.profile).to equal(described_class::SDD_12)
-    end
+    expect { transfer({ **domestic, creditor_address: address }) }.to raise_error(SEPA::ValidationError, /[Cc]ountry code/)
+    expect { transfer(domestic, { address: address }).to_xml }.to raise_error(SEPA::ValidationError, /[Cc]ountry code/)
   end
 end

@@ -4,21 +4,59 @@ Successor to [salesking/sepa_king](https://github.com/salesking/sepa_king) (unma
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-29
+
+See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
+
+### Added
+
+- Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland
+- `clearing_id` (`ClrSysMmbId`) on accounts and credit transfers; without a BIC, SPS profiles read it from the debtor's CH or LI IBAN
+- SPS rules: QR-IBAN with a checked `QRR` reference, SEPA and domestic payments, instant payments in CHF
+- Greek, Bulgarian and typographic characters are transliterated instead of lost
+- Hybrid addresses: town and country with up to two address lines
+- SEPA countries `AL`, `GG`, `GI`, `IM`, `JE`, `MD`, `ME`, `MK` and `RS`
+- Dates can be a `Date`, `Time`, `DateTime` or `YYYY-MM-DD` string
+- `SEPA::SchemaValidationError#transaction_references` names the transactions at fault
+- CI: Ruby 4.1, Rails 7.2 and RuboCop
+
 ### Changed
 
-- Minimum Ruby version: 3.3 (was 3.2, end of life)
-- Add Ruby 4.1 to CI test matrix (Rails 8.0 and 8.1)
-- **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written as `OrgnlDbtrAcct/Id/Othr/Id` (current EPC rulebook) instead of `OrgnlDbtrAgt/FinInstnId/Othr/Id`; the EPC AOS profiles (`iso.pain.008.002.02`, `iso.pain.008.003.02`) keep the legacy location
-- **BREAKING**: combining `same_mandate_new_debtor_agent` with `original_debtor_account` raises `SEPA::ValidationError`
-- `initiation_source_name` on a profile without the capability raises the standard "requires capability :initiation_source" message
-- Bump development dependencies: rubocop 1.93.0, rubocop-performance 1.27.0, rubocop-rspec 3.11.0, simplecov 1.3.2
+- **BREAKING**: Ruby 3.3 and Nokogiri 1.17 are the minimum versions; companion gems require `sepa_rator ~> 3.0`
+- **BREAKING**: `:latest` is `:v09` for credit transfers and `:v08` for direct debits; `:v13` and `:v12` must be asked for
+- **BREAKING**: `requested_date` defaults to today (credit transfer) or tomorrow (direct debit); 1999-01-01 is refused
+- **BREAKING**: unknown visible characters become `.` instead of being removed
+- **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles
+- **BREAKING**: structured and hybrid addresses require a town
+- **BREAKING**: `message_identification` refuses `|`, `creation_date_time` requires a full ISO 8601 date and time
+- **BREAKING**: values that were ignored are refused: `initiation_source_provider` without a name, a reference type or issuer without reference, unknown keys in nested hashes
+- **BREAKING**: transactions are frozen by `add_transaction`
+- **BREAKING**: a field missing from the schema raises `SEPA::SchemaValidationError` in `to_xml`, no longer `SEPA::ValidationError`
+- **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written in `OrgnlDbtrAcct` (current EPC rulebook), except in `iso.pain.008.002.02` and `iso.pain.008.003.02`
+- **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
+- **BREAKING**: SPS profiles refuse a `bic` combined with a `clearing_id`, and a QR-IBAN without `QRR` reference
+- **BREAKING**: profile validators receive the message, then each transaction; `Profile#with` replaces `validators` and stages instead of merging them
+- Blank attributes count as `nil` and take their default
+- The 999,999,999.99 limit applies to SEPA payments only
+- XML generation is faster, and its cost is linear in the number of payment blocks
+- Documentation rewritten
+
+### Removed
+
+- **BREAKING**: profile `capabilities`, `supports?`, `accept_transaction`, `extras`, `aliases:` and the `min_amount`, `requires_bic` and address features; the XSD and `SEPA::Rules` replace them
+- **BREAKING**: `SEPA::BICValidator::V03_REGEX` and `V09_REGEX`, replaced by `REGEX`
+- **BREAKING**: builders duplicated between credit transfers and direct debits, replaced by `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction`
 
 ### Fixed
 
-- AT PSA (`at.sct.03`, `at.sct.09`) and DK GBIC (`dk.sct.03.gbic3`, `dk.sct.09.gbic5`) credit transfer profiles no longer declare `:txn_instruction_for_debtor_agent`, `:instructions_for_creditor_agent` and `:regulatory_reporting`, absent from their XSD; `dk.sct.09.gbic5` also drops `:uetr` and `:pmtinf_debtor_agent_instruction`, `dk.sdd.08.gbic5` drops `:uetr`. Using them raises `SEPA::ValidationError` instead of failing XSD validation
-- `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation (GBIC3 only allows a BIC in `OrgnlDbtrAgt`)
-- SMNDA was silently dropped when `original_debtor_account` was also set
-- DOCUMENTATION: address and contact detail tables list the per-version availability and limits (PostalAddress6/24/27, ContactDetails2/Contact4/Contact13)
+- `QRR` and other proprietary reference types are written in `Prtry`
+- Large amounts are written exactly instead of being rounded through a float
+- CFONB profiles accept addresses made of address lines only
+- SPS credit transfers without a debtor BIC are valid
+- Umlauts in decomposed Unicode are kept where the profile allows them
+- Identical `creditor_account` objects share one payment block
+- Values dropped without an error are now written or refused, `original_creditor_account` included
+- `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation
 
 ## [2.2.0] - 2026-11-25
 

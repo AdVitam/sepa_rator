@@ -30,10 +30,17 @@ module SEPA
         local_instrument: transaction.local_instrument,
         sequence_type: transaction.sequence_type,
         batch_booking: transaction.batch_booking,
-        account: transaction.creditor_account || account,
+        account: batch_account(transaction.creditor_account),
         instruction_priority: transaction.instruction_priority,
         charge_bearer: transaction.charge_bearer || 'SLEV'
       )
+    end
+
+    # Groups compare accounts by identity: equal creditor accounts must resolve to one object.
+    def batch_account(creditor_account)
+      return account unless creditor_account
+
+      (@batch_accounts ||= {})[creditor_account.signature] ||= creditor_account
     end
   end
 end

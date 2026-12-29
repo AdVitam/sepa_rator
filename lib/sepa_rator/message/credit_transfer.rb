@@ -5,6 +5,7 @@ module SEPA
     :requested_date,
     :batch_booking,
     :service_level,
+    :local_instrument,
     :category_purpose,
     :instruction_priority,
     :charge_bearer,
@@ -25,9 +26,10 @@ module SEPA
         requested_date: transaction.requested_date,
         batch_booking: transaction.batch_booking,
         service_level: transaction.service_level,
+        local_instrument: transaction.local_instrument,
         category_purpose: transaction.category_purpose,
         instruction_priority: transaction.instruction_priority,
-        charge_bearer: transaction.charge_bearer || (transaction.service_level ? 'SLEV' : nil),
+        charge_bearer: transaction.charge_bearer || ('SLEV' if transaction.service_level),
         debtor_agent_instruction: transaction.debtor_agent_instruction
       )
     end

@@ -35,18 +35,31 @@ module SEPA
       validation_errors = xsd.validate(document)
       return if validation_errors.empty?
 
-      sanitized = validation_errors.map { |e| sanitize_schema_error(e.message) }
+      located = validation_errors.map { |error| [transaction_reference(document, error), sanitize_schema_error(error.message)] }
+      details = located.map { |reference, message| reference ? "transaction #{reference}: #{message}" : message }
       raise SEPA::SchemaValidationError.new(
-        "Incompatible with profile #{profile.id}: #{sanitized.join(', ')}",
-        validation_errors.map(&:message)
+        "Incompatible with profile #{profile.id}: #{details.join(', ')}",
+        validation_errors.map(&:message),
+        transaction_references: located.filter_map(&:first).uniq
       )
+    end
+
+    # Error paths are positional: `/*/*/*[2]/*[149]/…`.
+    def transaction_reference(document, error)
+      node = error.path && document.at_xpath(error.path)
+      transaction = node&.at_xpath("ancestor-or-self::*[local-name()='CdtTrfTxInf' or local-name()='DrctDbtTxInf']")
+      transaction&.at_xpath("*[local-name()='PmtId']/*[local-name()='EndToEndId']")&.text
     end
 
     # Values can carry personal data (IBAN, names); element names cannot, and
     # dropping their namespace keeps them under the redaction threshold.
+    # `.*` is greedy because the value itself can hold an apostrophe.
     def sanitize_schema_error(message)
-      message.gsub(/\{[^}]*\}/, '').gsub(/'[^']{20,}'/, "'[REDACTED]'")
+      message.gsub(/\{http[^}]*\}|\{urn[^}]*\}/, '')
+             .sub(/(The value |\AElement '[^']*': )'(.*)'(?= (?:has|is) )/m) { "#{::Regexp.last_match(1)}'#{redact(::Regexp.last_match(2))}'" }
     end
+
+    def redact(value) = value.length < 20 ? value : '[REDACTED]'
 
     def load_xsd(profile)
       path = resolve_xsd_path(profile)

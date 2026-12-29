@@ -37,7 +37,7 @@ RSpec.describe SEPA::DebtorAccount do
     end
 
     it 'does not accept invalid BIC' do
-      expect(SEPA::DebtorAccount).not_to accept('invalid', '', for: :initiating_party_bic)
+      expect(SEPA::DebtorAccount).not_to accept('invalid', for: :initiating_party_bic)
     end
   end
 
@@ -47,7 +47,7 @@ RSpec.describe SEPA::DebtorAccount do
     end
 
     it 'does not accept values exceeding 256 characters' do
-      expect(SEPA::DebtorAccount).not_to accept('', 'X' * 257, for: :initiating_party_identifier)
+      expect(SEPA::DebtorAccount).not_to accept('X' * 257, for: :initiating_party_identifier)
     end
   end
 
@@ -57,7 +57,7 @@ RSpec.describe SEPA::DebtorAccount do
     end
 
     it 'does not accept values exceeding 35 characters' do
-      expect(SEPA::DebtorAccount).not_to accept('', 'X' * 36, for: :initiating_party_scheme)
+      expect(SEPA::DebtorAccount).not_to accept('X' * 36, for: :initiating_party_scheme)
     end
 
     it 'requires an initiating party identifier' do

@@ -197,6 +197,17 @@ RSpec.describe SEPA::ContactDetails do
       expect(cd.errors[:other_contacts].first).to include('id exceeds 128 characters')
     end
 
+    it 'drops the blank values' do
+      cd = SEPA::ContactDetails.new(other_contacts: [{ channel_type: 'SKPE', id: ' ' }, { channel_type: '', id: nil }])
+      expect(cd).to be_valid
+      expect(cd.other_contacts).to eq([{ channel_type: 'SKPE' }])
+    end
+
+    it 'names the unknown keys, which would be lost' do
+      cd = SEPA::ContactDetails.new(other_contacts: [{ channel_type: 'SKPE', identifier: 'user123' }])
+      expect(cd.errors_on(:other_contacts)).to eq(['entry 0 has unknown keys: identifier'])
+    end
+
     it 'validates multiple entries independently' do
       cd = SEPA::ContactDetails.new(other_contacts: [
                                       { channel_type: 'SKPE', id: 'valid' },

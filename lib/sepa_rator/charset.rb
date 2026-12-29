@@ -1,18 +1,45 @@
 # frozen_string_literal: true
 
 module SEPA
-  # Out-of-repertoire characters follow EPC217-08: §6.2 replacements, then
-  # one-to-one transliteration, else dropped.
+  # Characters outside the repertoire are converted with the EPC217-08 table, extended to
+  # typographic characters and ligatures, then to their unaccented base letter, else to a dot.
   class Charset
     CONTROL_SPACES = /[\r\n\t]+/
     CONTROLS = /[\x00-\x1F\x7F]/
-    MARKS = /\p{Mn}/
+    INVISIBLES = /[\p{Mn}\p{Me}\p{Cf}\p{Cc}]/
 
-    EPC_REPLACEMENTS = { '€' => 'E', '@' => '(at)', '_' => '-', '&' => '+', "\u00A0" => ' ' }.freeze
+    LATIN = {
+      'ẞ' => 'S', 'Æ' => 'A', 'Œ' => 'O', 'Ø' => 'O', 'Ł' => 'L', 'Đ' => 'D', 'Þ' => 'T', 'Ð' => 'D',
+      'Ħ' => 'H', 'Ĳ' => 'I', 'Ŀ' => 'L', 'Ŧ' => 'T'
+    }.freeze
 
-    TRANSLITERATIONS = {
-      'ß' => 's', 'Æ' => 'A', 'æ' => 'a', 'Œ' => 'O', 'œ' => 'o', 'Ø' => 'O', 'ø' => 'o',
-      'Ł' => 'L', 'ł' => 'l', 'Đ' => 'D', 'đ' => 'd', 'Þ' => 'T', 'þ' => 't', 'Ð' => 'D', 'ð' => 'd', 'ı' => 'i'
+    GREEK = {
+      'Α' => 'A', 'Β' => 'V', 'Γ' => 'G', 'Δ' => 'D', 'Ε' => 'E', 'Ζ' => 'Z', 'Η' => 'I', 'Θ' => 'TH',
+      'Ι' => 'I', 'Κ' => 'K', 'Λ' => 'L', 'Μ' => 'M', 'Ν' => 'N', 'Ξ' => 'X', 'Ο' => 'O', 'Π' => 'P',
+      'Ρ' => 'R', 'Σ' => 'S', 'Τ' => 'T', 'Υ' => 'Y', 'Φ' => 'F', 'Χ' => 'CH', 'Ψ' => 'PS', 'Ω' => 'O'
+    }.freeze
+
+    BULGARIAN = {
+      'А' => 'A', 'Б' => 'B', 'В' => 'V', 'Г' => 'G', 'Д' => 'D', 'Е' => 'E', 'Ж' => 'ZH', 'З' => 'Z',
+      'И' => 'I', 'Й' => 'Y', 'К' => 'K', 'Л' => 'L', 'М' => 'M', 'Н' => 'N', 'О' => 'O', 'П' => 'P',
+      'Р' => 'R', 'С' => 'S', 'Т' => 'T', 'У' => 'U', 'Ф' => 'F', 'Х' => 'H', 'Ц' => 'TS', 'Ч' => 'CH',
+      'Ш' => 'SH', 'Щ' => 'SHT', 'Ъ' => 'A', 'Ь' => 'Y', 'Ю' => 'YU', 'Я' => 'YA'
+    }.freeze
+
+    PUNCTUATION = {
+      '[' => '(', '{' => '(', ']' => ')', '}' => ')', '\\' => '/', '|' => '/', '~' => '-', '_' => '-',
+      '`' => "'", ';' => ',', '¿' => '?', '€' => 'E', '@' => '(at)', '&' => '+',
+      '’' => "'", '‘' => "'", '‚' => "'", '‹' => "'", '›' => "'", "\u02BC" => "'",
+      "\u2010" => '-', "\u2011" => '-', '–' => '-', '—' => '-', "\u2212" => '-',
+      '«' => '', '»' => '', '“' => '', '”' => '', '„' => ''
+    }.freeze
+
+    UPPERCASE = { **LATIN, **GREEK, **BULGARIAN }.freeze
+    LIGATURES = ('ﬀ'..'ﬆ').to_h { |ligature| [ligature, ligature.unicode_normalize(:nfkd)] }.freeze
+
+    REPLACEMENTS = {
+      **UPPERCASE, **UPPERCASE.to_h { |letter, latin| [letter.downcase, latin.downcase] },
+      'ς' => 's', 'ı' => 'i', **LIGATURES, **PUNCTUATION
     }.freeze
 
     IDENTIFIER_BODY = "A-Za-z0-9+?/:().,' -"
@@ -25,20 +52,25 @@ module SEPA
       def initialize(body)
         @accepted = /\A[#{body}]*\z/
         @rejected = /[^#{body}]/
+        @replacements = Hash.new { |memo, char| memo[char] = replacement(char) }
         freeze
       end
 
       def fit(value)
         return value if value.match?(@accepted)
 
-        value.gsub(@rejected) { |char| replacement(char) }.strip
+        value = value.unicode_normalize(:nfc) unless value.ascii_only?
+        value.gsub(@rejected, @replacements).strip.then { |text| text unless text.empty? }
       end
 
       private
 
       def replacement(char)
-        [EPC_REPLACEMENTS[char], TRANSLITERATIONS[char]].find { |candidate| candidate&.match?(@accepted) } ||
-          char.unicode_normalize(:nfd).gsub(MARKS, '').then { |base| base.match?(@accepted) ? base : '' }
+        return ' ' if char.match?(/\p{Z}/)
+        return REPLACEMENTS[char] if REPLACEMENTS.key?(char)
+
+        base = char.unicode_normalize(:nfd).gsub(INVISIBLES, '')
+        base.match?(@accepted) ? base : REPLACEMENTS.fetch(base, '.')
       end
     end
     private_constant :Alphabet
@@ -48,12 +80,10 @@ module SEPA
     def self.sanitize(value)
       return if value.nil?
 
-      value.to_s
-           .encode('UTF-8', invalid: :replace, undef: :replace, replace: '')
-           .scrub('')
-           .gsub(CONTROL_SPACES, ' ')
-           .gsub(CONTROLS, '')
-           .strip
+      text = value.to_s.encode('UTF-8', invalid: :replace, undef: :replace, replace: '').scrub('')
+      text = text.gsub(CONTROL_SPACES, ' ').gsub(CONTROLS, '') if text.match?(CONTROLS)
+      text = text.strip
+      text unless text.empty?
     end
 
     def initialize(charset_id, text_body)

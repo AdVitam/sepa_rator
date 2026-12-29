@@ -1,0 +1,148 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+module SerialisationContract
+  # field => [value, marker expected in the XML]
+  ACCOUNT = {
+    agent_lei: [SEPA::TestData::LEI, "<LEI>#{SEPA::TestData::LEI}</LEI>"],
+    clearing_id: ['99001', '<MmbId>99001</MmbId>'],
+    initiating_party_lei: [SEPA::TestData::LEI, "<LEI>#{SEPA::TestData::LEI}</LEI>"],
+    initiating_party_bic: ['INITDEFFXXX', '>INITDEFFXXX<'],
+    contact_details: [SEPA::ContactDetails.new(name: 'Contact Marker'), '<Nm>Contact Marker</Nm>'],
+    address: [SEPA::Address.new(country_code: 'AT', town_name: 'Town Marker'), '<TwnNm>Town Marker</TwnNm>']
+  }.freeze
+  DEBTOR_ACCOUNT = ACCOUNT.merge(
+    initiating_party_identifier: %w[INITIATORMARKER <Id>INITIATORMARKER</Id>],
+    initiating_party_scheme: %w[SCHEMEMARKER <Prtry>SCHEMEMARKER</Prtry>]
+  ).freeze
+  TRANSACTION = {
+    agent_lei: [SEPA::TestData::LEI, "<LEI>#{SEPA::TestData::LEI}</LEI>"],
+    instruction: %w[INSTRMARKER <InstrId>INSTRMARKER</InstrId>],
+    batch_booking: [false, '<BtchBookg>false</BtchBookg>'],
+    instruction_priority: %w[HIGH <InstrPrty>HIGH</InstrPrty>],
+    purpose_code: %w[SALA <Purp>],
+    uetr: ['550e8400-e29b-41d4-a716-446655440000', '<UETR>550e8400'],
+    ultimate_debtor_name: ['Ultimate Debtor', '<Nm>Ultimate Debtor</Nm>'],
+    ultimate_creditor_name: ['Ultimate Creditor', '<Nm>Ultimate Creditor</Nm>'],
+    structured_remittance_information: %w[RF18539007547034 <Ref>RF18539007547034</Ref>],
+    structured_remittance_reference_type: %w[RADM <Cd>RADM</Cd>],
+    structured_remittance_issuer: %w[ISSUERMARKER <Issr>ISSUERMARKER</Issr>],
+    additional_remittance_information: [['Extra Marker'], '<AddtlRmtInf>Extra Marker</AddtlRmtInf>'],
+    charge_bearer: %w[SHAR <ChrgBr>SHAR</ChrgBr>],
+    currency: %w[CHF Ccy="CHF"]
+  }.freeze
+  CREDIT_TRANSFER = TRANSACTION.merge(
+    service_level: %w[URGP <Cd>URGP</Cd>],
+    local_instrument: %w[INST <Cd>INST</Cd>],
+    category_purpose: %w[SALA <CtgyPurp>],
+    clearing_id: ['99001', '<MmbId>99001</MmbId>'],
+    debtor_agent_instruction: ['Batch Marker', 'Batch Marker</InstrForDbtrAgt>'],
+    instruction_for_debtor_agent: ['Agent Marker', 'Agent Marker</Instr'],
+    instruction_for_debtor_agent_code: %w[ABCD <Cd>ABCD</Cd>],
+    instructions_for_creditor_agent: [[{ code: 'HOLD', instruction_info: 'Info Marker' }], '<InstrInf>Info Marker</InstrInf>'],
+    regulatory_reportings: [[{ indicator: 'CRED', details: [{ information: ['Report Marker'] }] }], '<Inf>Report Marker</Inf>'],
+    credit_transfer_mandate_id: %w[MANDATEMARKER <MndtId>MANDATEMARKER</MndtId>],
+    credit_transfer_mandate_date_of_signature: [Date.new(2020, 2, 29), '<DtOfSgntr>2020-02-29</DtOfSgntr>'],
+    credit_transfer_mandate_frequency: %w[MNTH <Tp>MNTH</Tp>],
+    creditor_contact_details: [SEPA::ContactDetails.new(name: 'Contact Marker'), '<Nm>Contact Marker</Nm>'],
+    creditor_address: [SEPA::CreditorAddress.new(country_code: 'AT', town_name: 'Town Marker'), '<TwnNm>Town Marker</TwnNm>']
+  ).freeze
+  DIRECT_DEBIT = TRANSACTION.merge(
+    local_instrument: %w[B2B <Cd>B2B</Cd>],
+    sequence_type: %w[RCUR <SeqTp>RCUR</SeqTp>],
+    original_mandate_id: %w[OLDMANDATE <OrgnlMndtId>OLDMANDATE</OrgnlMndtId>],
+    original_debtor_account: %w[NL08RABO0135742099 <IBAN>NL08RABO0135742099</IBAN>],
+    same_mandate_new_debtor_agent: [true, '<Id>SMNDA</Id>'],
+    original_creditor_account: [SEPA::CreditorAccount.new(name: 'Former Creditor'), '<Nm>Former Creditor</Nm>'],
+    creditor_account: [SEPA::CreditorAccount.new(name: 'Other Creditor', bic: 'RABONL2U', iban: 'NL08RABO0135742099',
+                                                 creditor_identifier: 'NL53ZZZ091734220000'), '<Nm>Other Creditor</Nm>'],
+    debtor_contact_details: [SEPA::ContactDetails.new(name: 'Contact Marker'), '<Nm>Contact Marker</Nm>'],
+    debtor_address: [SEPA::DebtorAddress.new(country_code: 'AT', town_name: 'Town Marker'), '<TwnNm>Town Marker</TwnNm>']
+  ).freeze
+  MESSAGE = {
+    initiation_source_name: ['Source Marker', '<Nm>Source Marker</Nm>'],
+    initiation_source_provider: ['Provider Marker', '<Prvdr>Provider Marker</Prvdr>']
+  }.freeze
+  SCENARIOS = {
+    credit_transfer: { message: MESSAGE, account: DEBTOR_ACCOUNT, transaction: CREDIT_TRANSFER },
+    direct_debit: { message: MESSAGE, account: ACCOUNT, transaction: DIRECT_DEBIT }
+  }.freeze
+
+  # Fields that only make sense with another one.
+  COMPANIONS = {
+    initiation_source_provider: { initiation_source_name: 'Source' },
+    initiating_party_scheme: { initiating_party_identifier: 'INITIATOR' },
+    structured_remittance_reference_type: { structured_remittance_information: 'RF18539007547034' },
+    structured_remittance_issuer: { structured_remittance_information: 'RF18539007547034' },
+    credit_transfer_mandate_frequency: { credit_transfer_mandate_id: 'MANDATE' },
+    credit_transfer_mandate_date_of_signature: { credit_transfer_mandate_id: 'MANDATE' }
+  }.freeze
+end
+
+# For every profile, a field is either written to XSD-valid XML or rejected
+# with an error: it is never silently dropped.
+RSpec.describe SEPA::ProfileRegistry do
+  def profiles(family)
+    SEPA::ProfileRegistry.all.select { |profile| profile.family == family && profile.id.match?(/\A(iso|epc|cfonb|nl|gb|at|dk|sps)\./) }
+  end
+
+  def outcome(profile, target, attributes, marker)
+    attributes = { remittance_information: nil, **attributes } if attributes.keys.grep(/remittance/).any?
+    options = { message: {}, account: {}, transaction: {}, target => attributes }
+    subject = if profile.family == :direct_debit
+                build_dd(profile, options[:account]) { |sdd| sdd.add_transaction(direct_debit_transaction(options[:transaction])) }
+              else
+                build_ct(profile, options[:account]) { |sct| sct.add_transaction(credit_transfer_transaction(options[:transaction])) }
+              end
+    options[:message].each { |field, value| subject.public_send(:"#{field}=", value) }
+    subject.to_xml.include?(marker) ? :written : :lost
+  rescue SEPA::ValidationError, SEPA::SchemaValidationError
+    :rejected
+  end
+
+  SerialisationContract::SCENARIOS.each do |family, targets|
+    targets.each do |target, fields|
+      fields.each do |field, (value, marker)|
+        it "writes or rejects #{family} #{target}.#{field} in every profile" do
+          attributes = { **SerialisationContract::COMPANIONS.fetch(field, {}), field => value }
+          outcomes = profiles(family).group_by { |profile| outcome(profile, target, attributes, marker) }
+
+          expect(outcomes[:lost].to_a.map(&:id)).to be_empty
+          next if family == :direct_debit && target == :message
+
+          expect(outcomes[:written]).not_to be_nil
+        end
+
+        next unless SerialisationContract::COMPANIONS.key?(field)
+
+        it "writes or rejects #{family} #{target}.#{field} alone in every profile" do
+          lost = profiles(family).select { |profile| outcome(profile, target, { field => value }, marker) == :lost }
+
+          expect(lost.map(&:id)).to be_empty
+        end
+      end
+    end
+  end
+
+  it 'has a scenario for every optional field' do
+    always_set = %i[name iban bic amount reference requested_date remittance_information
+                    creditor_identifier mandate_id mandate_date_of_signature
+                    message_identification creation_date_time]
+    contact_details = SEPA::XmlBuilder::CONTACT_DETAILS_FIELDS.map(&:last) + %i[other_contacts preferred_method]
+    credit_transfer, direct_debit = SerialisationContract::SCENARIOS.values_at(:credit_transfer, :direct_debit)
+    {
+      SEPA::CreditTransfer => credit_transfer[:message].keys, SEPA::DirectDebit => direct_debit[:message].keys,
+      SEPA::DebtorAccount => credit_transfer[:account].keys, SEPA::CreditorAccount => direct_debit[:account].keys,
+      SEPA::CreditTransferTransaction => credit_transfer[:transaction].keys,
+      SEPA::DirectDebitTransaction => direct_debit[:transaction].keys,
+      SEPA::Address => SEPA::XmlBuilder::POSTAL_ADDRESS_FIELDS.map(&:last), SEPA::ContactDetails => contact_details
+    }.each do |model, covered|
+      # A class-level writer is an ActiveModel setting such as `param_delimiter`, not a field.
+      writers = model.public_instance_methods.grep(/\A[a-z_0-9]+=\z/).reject { |name| model.respond_to?(name) }
+      writers.select! { |name| model.instance_method(name).owner.name.to_s.start_with?('SEPA::') }
+
+      expect(writers.map { |name| name.to_s.delete_suffix('=').to_sym } - always_set - covered).to be_empty, model.name
+    end
+  end
+end

@@ -1,6 +1,6 @@
 # sepa_rator-at
 
-Austrian (PSA/Stuzza) XSD schemas for [sepa_rator](https://github.com/AdVitam/sepa_rator). Required to validate the `at.*` profiles.
+Austrian (PSA/Stuzza) XSD schemas for [sepa_rator](https://github.com/AdVitam/sepa_rator). Required by the `at.*` profiles, except `v13`/`v12` which use the ISO schemas.
 
 ```ruby
 gem 'sepa_rator-at'

@@ -16,7 +16,7 @@ RSpec.describe SEPA::DirectDebit do
       sdd = SEPA::DirectDebit.new(name: SEPA::TestData::CREDITOR_NAME, iban: SEPA::TestData::DEBTOR_IBAN,
                                   bic: SEPA::TestData::DEBTOR_BIC,
                                   creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER)
-      expect(sdd.profile).to equal(SEPA::Profiles::EPC::SDD_12)
+      expect(sdd.profile).to equal(SEPA::Profiles::EPC::SDD_08)
     end
 
     it 'rejects a CreditTransfer profile' do
@@ -126,9 +126,9 @@ RSpec.describe SEPA::DirectDebit do
           end
         end
 
-        it 'fails at construction for pain.008.002.02 (requires BIC)' do
-          expect { build_dd(sdd_epc_002_02, bic: nil, &setup) }
-            .to raise_error(SEPA::ValidationError, /missing the required BIC/)
+        it 'is rejected by the pain.008.002.02 schema, which requires a BIC' do
+          expect { build_dd(sdd_epc_002_02, bic: nil, &setup).to_xml }
+            .to raise_error(SEPA::SchemaValidationError, /FinInstnId|Othr|BIC/)
         end
       end
 
@@ -218,7 +218,7 @@ RSpec.describe SEPA::DirectDebit do
         end
 
         it 'contains <ReqdColltnDt>' do
-          expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf/ReqdColltnDt', Date.new(1999, 1, 1).iso8601)
+          expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf/ReqdColltnDt', Date.current.next.iso8601)
         end
 
         it 'contains <PmtMtd>' do
@@ -431,15 +431,16 @@ RSpec.describe SEPA::DirectDebit do
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[2]/Cdtr/Nm', 'Creditor Inc.')
         end
 
-        it 'rejects a per-transaction creditor_account override that carries an LEI on a non-LEI profile' do
+        it 'groups equal overrides, even held by distinct objects, in one PmtInf' do
           sdd = build_dd(sdd_02)
-          override = SEPA::CreditorAccount.new(
-            name: 'Creditor Inc.', bic: 'RABONL2U', iban: 'NL08RABO0135742099',
-            creditor_identifier: 'NL53ZZZ091734220000', agent_lei: SEPA::TestData::LEI
-          )
-          expect do
-            sdd.add_transaction(direct_debit_transaction.merge(creditor_account: override))
-          end.to raise_error(SEPA::ValidationError, /creditor_account\.agent_lei requires capability :agent_lei/)
+          3.times do |i|
+            sdd.add_transaction(direct_debit_transaction.merge(creditor_account: SEPA::CreditorAccount.new(
+              name: i == 2 ? 'Other Inc.' : 'Creditor Inc.', bic: 'RABONL2U', iban: 'NL08RABO0135742099',
+              creditor_identifier: 'NL53ZZZ091734220000'
+            )))
+          end
+
+          expect(sdd.batches.size).to eq(2)
         end
 
         it 'rejects a per-transaction creditor_account override that sets an initiating party' do
@@ -450,18 +451,7 @@ RSpec.describe SEPA::DirectDebit do
           )
           expect do
             sdd.add_transaction(direct_debit_transaction.merge(creditor_account: override))
-          end.to raise_error(SEPA::ValidationError, /creditor_account\.initiating_party_\* is ignored/)
-        end
-
-        it 'rejects a per-transaction creditor_account override that is missing a required BIC' do
-          sdd = build_dd(sdd_epc_002_02)
-          override = SEPA::CreditorAccount.new(
-            name: 'Creditor Inc.', iban: 'NL08RABO0135742099',
-            creditor_identifier: 'NL53ZZZ091734220000'
-          )
-          expect do
-            sdd.add_transaction(direct_debit_transaction.merge(creditor_account: override))
-          end.to raise_error(SEPA::ValidationError, /creditor_account is missing the required BIC/)
+          end.to raise_error(SEPA::ValidationError, /initiating_party_\* is ignored/)
         end
       end
 
@@ -768,10 +758,6 @@ RSpec.describe SEPA::DirectDebit do
         .to have_xml('//Document/CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/PmtId/UETR',
                      '550e8400-e29b-41d4-a716-446655440000')
     end
-
-    it 'is rejected at add_transaction time for pain.008.001.02' do
-      expect { build_dd(sdd_02, &setup) }.to raise_error(SEPA::ValidationError, /transaction\.uetr requires capability :uetr/)
-    end
   end
 
   describe 'RPRE sequence type' do
@@ -892,10 +878,6 @@ RSpec.describe SEPA::DirectDebit do
     it 'contains LEI in DbtrAgt/FinInstnId' do
       expect(build_dd(sdd_08, &setup).to_xml)
         .to have_xml('//Document/CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/DbtrAgt/FinInstnId/LEI', SEPA::TestData::LEI)
-    end
-
-    it 'is rejected at add_transaction time for pain.008.001.02' do
-      expect { build_dd(sdd_02, &setup) }.to raise_error(SEPA::ValidationError, /transaction\.agent_lei requires capability :agent_lei/)
     end
   end
 

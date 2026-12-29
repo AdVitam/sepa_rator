@@ -43,23 +43,23 @@ RSpec::Matchers.define :have_xml do |xpath, text|
 end
 
 RSpec::Matchers.define :accept do |*values, options|
-  attributes = Array(options[:for])
+  errors = lambda do |model, attribute, value|
+    model.new(attribute => value).errors_on(attribute)
+  end
+  cases = Array(options[:for]).product(values)
 
-  attributes.each do |attribute|
-    match do |actual|
-      values.all? do |value|
-        expect(
-          actual.new(attribute => value).errors_on(attribute).size
-        ).to eq 0
-      end
-    end
+  match { |model| cases.all? { |attribute, value| errors.call(model, attribute, value).empty? } }
+  match_when_negated { |model| cases.all? { |attribute, value| errors.call(model, attribute, value).any? } }
 
-    match_when_negated do |actual|
-      values.all? do |value|
-        expect(
-          actual.new(attribute => value).errors_on(attribute).size
-        ).to be >= 1
-      end
-    end
+  failure_message do |model|
+    cases.filter_map do |attribute, value|
+      messages = errors.call(model, attribute, value)
+      "#{attribute} #{value.inspect} #{messages.join(', ')}" if messages.any?
+    end.join("\n")
+  end
+
+  failure_message_when_negated do |model|
+    accepted = cases.select { |attribute, value| errors.call(model, attribute, value).empty? }
+    "expected errors for #{accepted.map { |attribute, value| "#{attribute} #{value.inspect}" }.join(', ')}"
   end
 end
