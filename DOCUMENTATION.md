@@ -482,7 +482,7 @@ end
 MY_BANK = SEPA::Profiles::CFONB::SCT_09.with(
   id: 'my_bank.sct.09',
   features: { charset: SEPA::Charset::SPS },
-  validators: [*SEPA::Rules::SEPA_TRANSFER_WITH_TOWN, ReferenceRequired.new]
+  validators: [*SEPA::Profiles::CFONB::SCT_09.validators, ReferenceRequired.new]
 )
 
 SEPA::CreditTransfer.new(profile: MY_BANK, name: 'Société Générale', iban: 'FR7630006000011234567890189')
