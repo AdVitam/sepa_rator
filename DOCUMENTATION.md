@@ -23,6 +23,7 @@ Installation, first examples and the choice of a profile (`country:`, `version:`
 - [Upgrading from 2.x](#upgrading-from-2x)
 
 A blank text counts as `nil`, but a blank code, reference or date is refused: leaving it out could change the payment.
+Only what the README and this page describe is public: anything else can change in any version.
 Lengths below are the widest ones: an older schema can be stricter, and the XSD has the last word in `to_xml`.
 
 ## Message
@@ -347,7 +348,7 @@ sct.add_transaction(
 
 | Profiles | Credit transfer | Direct debit |
 |---|---|---|
-| EPC, CFONB, DK, AT, NL, old EPC schemas | `EUR`, service level `SEPA`, charge bearer `SLEV`, no instrument or `INST`, up to 999,999,999.99 | `EUR`, `CORE` or `B2B`, charge bearer `SLEV`, no priority, up to 999,999,999.99 |
+| EPC, CFONB, DK, AT, NL, old EPC schemas | `EUR`, service level `SEPA`, charge bearer `SLEV`, no instrument or `INST` (except in the old EPC schemas), up to 999,999,999.99 | `EUR`, `CORE` or `B2B`, charge bearer `SLEV`, no priority, up to 999,999,999.99 |
 | GB | The same in EUR; in GBP (CHAPS), service level `URGP` or none, no instrument | The same |
 | SPS | See [Switzerland](#switzerland) | The same |
 | ISO | None: only what the XSD checks | None. Also accepts `COR1` (deprecated) and, in `:v08`/`:v12`, the sequence type `RPRE` |
@@ -412,8 +413,8 @@ XSD: only `to_xml` does.
 
 A schema error names the transactions at fault: all those of the payment block when the field belongs to the block, such
 as `debtor_agent_instruction`, and none when it belongs to the header of the file. Its `message` hides values of 20
-characters or more, `validation_errors` hides nothing. Both can hold personal data, such as a short name: think twice
-before you log them.
+characters or more, except these references, and `validation_errors` hides nothing. Both can hold personal data, such as
+a short name: think twice before you log them.
 
 ```ruby
 sct.add_transaction(
@@ -432,9 +433,9 @@ end
 `SEPA::Profile#with` derives a profile from another one. `features:` is merged, any other field is replaced.
 
 A validator is any object that answers `validate(record, profile)` and raises `SEPA::ValidationError`. It is called by
-`add_transaction` with the transaction, then by `valid?` and `to_xml` with the message. `SEPA::Rules` holds the ones of the gem: `Payment`, `PostalAddress`,
-`References`, `BicOnly`, `SingleInitiatingParty`, `Swiss`, and the EPC sets `SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`,
-`SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
+`add_transaction` with the transaction, frozen, then by `valid?` and `to_xml` with the message. `SEPA::Rules` holds the
+ones of the gem: `Payment`, `PostalAddress`, `References`, `BicOnly`, `SingleInitiatingParty`, `Swiss`, and the EPC sets
+`SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`, `SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
 
 ```ruby
 class ReferenceRequired
@@ -489,7 +490,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | Ruby 3.3 and Nokogiri 1.17 are required | Upgrade them |
 | `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12`. These schemas have shorter addresses: `town_name` 35 characters and `street_name` 70, instead of 140 | Shorten them, or pass `version: :v13` or `:v12` |
 | For the same reason, `:latest` refuses `care_of`, `unit_number`, `url_address`, `initiation_source_*`, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` and `type_proprietary` | Drop them, or pass `version: :v13` or `:v12` |
-| `:de`, `:at` and `:ch` (credit transfers) without `version:` are now checked against a national XSD | Add the [companion gem](README.md#installation) |
+| `:de`, `:at` and `:ch` (credit transfers) without `version:` are now checked against a national XSD, which refuses fields that passed, such as contact details, `agent_lei` or `uetr` | Add the [companion gem](README.md#installation) and check the [fields](#fields-by-version-and-profile) you use, or pass `version: :v13` or `:v12` |
 | `requested_date` defaults to today or tomorrow instead of 1999-01-01, now refused | Drop 1999-01-01, pass a real date or none |
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
 | A transaction is frozen once added, and so are `transactions` and `grouped_transactions` | Set everything in `add_transaction` |
@@ -513,7 +514,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `ProfileFeatures#merge` and `#[]` are gone | Use `with` and the method of the feature: `features.charset` |
 | Custom profiles: `accept_transaction`, `min_amount`, `requires_bic` and the address flags are gone | Add a validator, see [Custom profiles](#custom-profiles) |
 | `Profile#with` replaces `validators:` and the stages instead of merging them | Pass the full array: `[*profile.validators, mine]` |
-| Custom validators also receive the message, in `valid?` and `to_xml` | Start with `return unless record.is_a?(SEPA::Transaction)` |
+| Custom validators receive a frozen transaction, and also the message in `valid?` and `to_xml` | Do not modify the record, start with `return unless record.is_a?(SEPA::Transaction)` |
 | Custom profiles: the builders duplicated in `Builders::CreditTransfer` and `Builders::DirectDebit` are gone | Use `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction` |
 | A reference type or issuer without `structured_remittance_information`, and unknown keys in nested hashes, are refused | Remove them, they were ignored |
 | `:ch`: a QR-IBAN without a `QRR` reference, an invalid `SCOR` reference in a domestic payment and any other reference type are refused | Fix the reference, see [Switzerland](#switzerland) |

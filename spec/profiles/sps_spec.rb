@@ -75,7 +75,7 @@ RSpec.describe SEPA::Profiles::SPS do
     end
 
     it 'checks the length and the check digit' do
-      %w[210000000003139471430009018 21000000000313947143000901 RF18539007547034].each do |reference|
+      ['210000000003139471430009018', '0' * 26, 'RF18539007547034'].each do |reference|
         expect { transfer({ **qr_payment, structured_remittance_information: reference }) }
           .to raise_error(SEPA::ValidationError, /not a valid QR reference/)
       end

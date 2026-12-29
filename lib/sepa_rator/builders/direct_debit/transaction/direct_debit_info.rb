@@ -21,8 +21,8 @@ module SEPA
             builder.AmdmntInd(true)
             builder.AmdmntInfDtls do
               builder.OrgnlMndtId(transaction.original_mandate_id) if transaction.original_mandate_id
-              build_original_debtor
               build_original_creditor_scheme if transaction.original_creditor_account
+              build_original_debtor
             end
           end
 

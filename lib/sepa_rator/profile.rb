@@ -103,20 +103,14 @@ module SEPA
         code.nil? || @known_countries.include?(code)
       end
 
-      # Register a (family, country, version) → profile mapping used by
+      # Register a (country, version) → profile mapping used by
       # `Message.new(country:, version:)` to resolve the recommended profile.
-      def set_country_default(family:, country:, version:, profile:)
-        unless profile.family == family
-          raise ArgumentError,
-                "set_country_default: profile #{profile.id.inspect} is for family " \
-                "#{profile.family.inspect}, not #{family.inspect}"
-        end
-
-        versions = ((@country_defaults[family] ||= {})[country] ||= {})
+      def set_country_default(country:, version:, profile:)
+        versions = ((@country_defaults[profile.family] ||= {})[country] ||= {})
         existing = versions[version]
         if existing && !existing.equal?(profile)
           raise ArgumentError,
-                "set_country_default: (#{family.inspect}, #{country.inspect}, #{version.inspect}) " \
+                "set_country_default: (#{profile.family.inspect}, #{country.inspect}, #{version.inspect}) " \
                 "already maps to #{existing.id.inspect}"
         end
 

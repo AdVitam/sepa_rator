@@ -50,6 +50,8 @@ module SEPA
       credit_transfer_mandate_id || credit_transfer_mandate_date_of_signature || credit_transfer_mandate_frequency
     end
 
+    def references = { **super, credit_transfer_mandate_id: credit_transfer_mandate_id }
+
     def postal_addresses = { creditor_address: creditor_address }
 
     private

@@ -23,7 +23,7 @@ module SEPA
         layer.constants.map { |name| layer.const_get(name) }.grep(Profile).each do |profile|
           version = :"v#{profile.iso_schema[-2..]}"
           [version, (:latest if version == LATEST[profile.family])].compact.each do |key|
-            ProfileRegistry.set_country_default(family: profile.family, country: country, version: key, profile: profile)
+            ProfileRegistry.set_country_default(country: country, version: key, profile: profile)
           end
         end
       end

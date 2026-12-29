@@ -37,9 +37,9 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written in `OrgnlDbtrAcct` (current EPC rulebook), except in `iso.pain.008.002.02` and `iso.pain.008.003.02`
 - **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
 - **BREAKING**: `same_mandate_new_debtor_agent` refuses anything but `true`, `false` and `nil`
-- **BREAKING**: SPS profiles refuse a QR-IBAN without `QRR` reference or as the debtor account, `QRR` in a SEPA payment and any reference type other than `QRR` and `SCOR`
+- **BREAKING**: SPS profiles refuse a QR-IBAN without `QRR` reference or as the debtor account, `QRR` in a SEPA payment and any reference type other than `QRR` and `SCOR`, and invalid `SCOR` references in domestic payments
 - **BREAKING**: the account is checked against the profile in `to_xml`, no longer in `new`
-- **BREAKING**: profile validators receive each transaction in `add_transaction`, then the message in `to_xml`; `Profile#with` replaces `validators` and stages instead of merging them
+- **BREAKING**: profile validators receive each transaction, frozen, in `add_transaction`, then the message in `to_xml`; `Profile#with` replaces `validators` and stages instead of merging them
 - **BREAKING**: an explicit `service_level: nil` is kept in EUR instead of becoming `SEPA`; SEPA profiles refuse it
 - **BREAKING**: a blank text is left out of the file instead of being refused; blank codes, references and dates are still refused
 - **BREAKING**: a collection or an object given as a text is refused instead of being written in its Ruby form
@@ -72,6 +72,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Identical `creditor_account` objects share one payment block
 - Changing the string given as `message_identification` or `creation_date_time` no longer changes the message
 - Values dropped without an error are now written or refused, `original_creditor_account` included
+- `original_creditor_account` can be combined with `original_debtor_account` or SMNDA
 - `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation
 
 ## [2.2.0] - 2026-11-25

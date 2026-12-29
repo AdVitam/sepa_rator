@@ -15,6 +15,8 @@ module SEPA
 
     attr_reader :account, :profile, :initiation_source_name, :initiation_source_provider
 
+    # The account stays mutable after construction.
+    validate { admit(account) }
     validates_presence_of :transactions
     validates_length_of :initiation_source_name, within: 1..140, allow_nil: true
     validates_length_of :initiation_source_provider, within: 1..35, allow_nil: true
@@ -62,11 +64,11 @@ module SEPA
       transaction = admit(transaction_class.new(options))
       raise SEPA::ValidationError, transaction.errors.full_messages.join("\n") unless transaction.valid?
 
-      run_validators(transaction)
+      run_validators(transaction.freeze)
 
       group = transaction_group(transaction)
       @group_numbers[group] ||= @group_numbers.size + 1
-      (@groups[group] ||= []) << transaction.freeze
+      (@groups[group] ||= []) << transaction
       @transactions = nil
     end
 
@@ -89,8 +91,6 @@ module SEPA
     # @raise [SEPA::ValidationError] if the message or account is invalid
     # @raise [SEPA::SchemaValidationError] if the generated XML fails XSD validation
     def to_xml
-      # The account stays mutable after construction.
-      admit(@account)
       raise SEPA::ValidationError, errors.full_messages.join("\n") unless valid?
 
       doc = Nokogiri::XML::Builder.new(encoding: 'UTF-8') do |builder|

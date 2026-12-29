@@ -29,7 +29,7 @@ RSpec.describe SEPA::SchemaValidation do
     end
 
     it 'names the element and the transaction, and redacts long values, apostrophes included' do
-      ['X' * 40, "#{'X' * 25}' is #{'X' * 25}"].each do |value|
+      ['X' * 20, "#{'X' * 25}' is #{'X' * 25}"].each do |value|
         error = error_for('IBAN', value)
 
         expect(error.message).to include('transaction XYZ-1234/123', "Element 'IBAN'", "The value '[REDACTED]' is not accepted")

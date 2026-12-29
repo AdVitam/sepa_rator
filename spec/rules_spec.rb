@@ -76,6 +76,13 @@ RSpec.describe SEPA::Rules do
     expect { sct.to_xml }.not_to raise_error
   end
 
+  it 'receives a transaction it cannot modify' do
+    rule = Class.new { def validate(record, _profile) = record.is_a?(SEPA::Transaction) && record.amount = 1 }
+    profile = SEPA::Profiles::EPC::SCT_09.with(id: 'test.modifier', validators: [rule.new])
+
+    expect { build_ct(profile) { |m| m.add_transaction(credit_transfer_transaction) } }.to raise_error(FrozenError)
+  end
+
   it 'has schemes nobody can widen for every profile' do
     schemes = [SEPA::Rules::Payment::SEPA_TRANSFER, SEPA::Rules::Payment::SEPA_COLLECTION, SEPA::Profiles::GB::CHAPS,
                SEPA::Profiles::SPS::SEPA_PAYMENT, SEPA::Profiles::SPS::DOMESTIC_PAYMENT, SEPA::Profiles::SPS::DOMESTIC_INSTANT]
@@ -87,6 +94,14 @@ RSpec.describe SEPA::Rules do
     [{ currency: 'EUR' }, { currency: nil }, %w[EUR]].each do |scheme|
       expect { SEPA::Rules::Payment.new(SEPA::Rules::Payment::SEPA_TRANSFER, scheme) }.to raise_error(ArgumentError, /a scheme maps each field/)
     end
+  end
+
+  it 'makes the message invalid when the account no longer fits the profile' do
+    sct = build_ct(SEPA::Profiles::EPC::SCT_09) { |message| message.add_transaction(credit_transfer_transaction) }
+    sct.account.name = '«»'
+
+    expect(sct).not_to be_valid
+    expect { sct.to_xml }.to raise_error(SEPA::ValidationError)
   end
 
   it 'makes the message invalid when it breaks a rule of the profile' do
@@ -176,6 +191,11 @@ RSpec.describe SEPA::Rules do
       { mandate_id: 'M//1', original_mandate_id: '/M', creditor_account: account, original_creditor_account: former }.each do |field, value|
         expect { collect(SEPA::Profiles::EPC::SDD_08, field => value) }.to raise_error(SEPA::ValidationError, /#{field}(\.creditor_identifier)? must not/)
       end
+    end
+
+    it 'checks the mandate reference of a credit transfer' do
+      expect { transfer(SEPA::Profiles::EPC::SCT_13, credit_transfer_mandate_id: 'M//1') }
+        .to raise_error(SEPA::ValidationError, /credit_transfer_mandate_id must not/)
     end
 
     it 'accepts a slash inside a reference, and anything in a creditor reference' do

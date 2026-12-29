@@ -72,6 +72,12 @@ module SerialisationContract
 
   OTHER_CREDITOR = { creditor_account: DIRECT_DEBIT[:creditor_account].first }.freeze
 
+  # Fields that exclude each other, in some profiles at least.
+  ALTERNATIVES = {
+    credit_transfer: %i[local_instrument currency],
+    direct_debit: %i[original_debtor_account same_mandate_new_debtor_agent]
+  }.freeze
+
   # Fields that only make sense with another one.
   COMPANIONS = {
     initiation_source_provider: { initiation_source_name: 'Source' },
@@ -95,7 +101,7 @@ RSpec.describe SEPA::ProfileRegistry do
     SEPA::ProfileRegistry.all.select { |profile| profile.family == family && profile.id.match?(/\A(iso|epc|cfonb|nl|gb|at|dk|sps)\./) }
   end
 
-  def outcome(profile, target, attributes, marker, transaction: {})
+  def outcome(profile, target, attributes, *markers, transaction: {})
     attributes = { remittance_information: nil, **attributes } if attributes.keys.grep(/remittance/).any?
     options = { message: {}, account: {}, transaction: transaction, target => attributes }
     subject = if profile.family == :direct_debit
@@ -104,7 +110,8 @@ RSpec.describe SEPA::ProfileRegistry do
                 build_ct(profile, options[:account]) { |sct| sct.add_transaction(credit_transfer_transaction(options[:transaction])) }
               end
     options[:message].each { |field, value| subject.public_send(:"#{field}=", value) }
-    subject.to_xml.include?(marker) ? :written : :lost
+    xml = subject.to_xml
+    markers.all? { |marker| xml.include?(marker) } ? :written : :lost
   rescue SEPA::ValidationError, SEPA::SchemaValidationError
     :rejected
   end
@@ -129,6 +136,19 @@ RSpec.describe SEPA::ProfileRegistry do
 
           expect(lost.map(&:id)).to be_empty
         end
+      end
+    end
+
+    # Alone, a field cannot show that it is written out of the XSD order.
+    SerialisationContract::ALTERNATIVES[family].each do |alternative|
+      it "writes all the #{family} transaction fields of a profile together, without #{alternative}" do
+        outcomes = profiles(family).to_h do |profile|
+          refused = SerialisationContract::REFUSED.dig(profile.id, 'transaction').to_a.map(&:to_sym)
+          fields = targets[:transaction].except(:creditor_account, alternative, *refused)
+          [profile.id, outcome(profile, :transaction, fields.transform_values(&:first), *fields.values.map(&:last))]
+        end
+
+        expect(outcomes.reject { |_id, outcome| outcome == :written }).to be_empty
       end
     end
   end

@@ -1,11 +1,7 @@
 # frozen_string_literal: true
 
-require 'active_support/concern'
-
 module SEPA
   module SchemaValidation
-    extend ActiveSupport::Concern
-
     DEFAULT_SCHEMA_ROOT = File.expand_path('../../schema', __dir__).freeze
     # So missing-schema errors can name the companion gem to install.
     SCHEMA_GEMS = { 'at' => 'sepa_rator-at', 'dk' => 'sepa_rator-dk', 'sps' => 'sepa_rator-sps' }.freeze

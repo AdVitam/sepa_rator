@@ -156,24 +156,6 @@ RSpec.describe SEPA::ProfileRegistry do
       .to raise_error(ArgumentError, /already registered/)
   end
 
-  describe '.set_country_default' do
-    let(:dd_profile) do
-      SEPA::Profile.new(
-        id: 'test.dd', family: :direct_debit, iso_schema: 'pain.008.001.08',
-        xsd_path: 'iso/pain.008.001.08.xsd', namespace: 'urn:test',
-        features: SEPA::ProfileFeatures.default, validators: [].freeze, transaction_stages: [].freeze,
-        payment_info_stages: [].freeze, group_header_stages: [].freeze
-      )
-    end
-
-    it 'raises when the profile family does not match the requested family' do
-      expect do
-        described_class.set_country_default(family: :credit_transfer, country: :xx,
-                                            version: :latest, profile: dd_profile)
-      end.to raise_error(ArgumentError, /profile "test\.dd" is for family :direct_debit, not :credit_transfer/)
-    end
-  end
-
   describe '.recommended' do
     # Save/restore the two registry maps this describe block mutates.
     around do |example|
