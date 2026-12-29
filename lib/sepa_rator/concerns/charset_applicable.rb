@@ -16,7 +16,7 @@ module SEPA
         value = instance_variable_get(name)
         next if value.nil?
 
-        value = kind == :nested ? Converter.nested_charset(value, attribute, charset) : charset.public_send(kind, value)
+        value = kind == :nested ? Converter.nested_charset(value, charset) : charset.public_send(kind, value)
         instance_variable_set(name, value)
       end
       each_nested_model { |_name, nested| nested.apply_charset(charset) }

@@ -108,6 +108,28 @@ RSpec.describe SEPA::CharsetApplicable do
     expect(SEPA::ContactDetails.new(other_contacts: [{ channel_type: '' }]).errors_on(:other_contacts)).not_to be_empty
   end
 
+  it 'refuses a collection given as a single nested value' do
+    [%w[a b], { a: 1 }].each do |value|
+      entries = {
+        instructions_for_creditor_agent: [{ code: value }, { instruction_info: value }],
+        regulatory_reportings: [{ indicator: value }, { authority: { name: value } }, { authority: { country: value } },
+                                { details: [{ type_proprietary: value }] }, { details: [{ date: value }] }, { details: [{ amount: { value: value } }] }]
+      }.flat_map { |attribute, list| list.map { |entry| [attribute, entry] } }
+
+      entries.each do |attribute, entry|
+        expect { SEPA::CreditTransferTransaction.new(attribute => [entry]) }.to raise_error(SEPA::ValidationError, /must be a single value, got #{value.class}/), entry.to_s
+      end
+      expect { SEPA::ContactDetails.new(other_contacts: [{ id: value }]) }.to raise_error(SEPA::ValidationError, /\Aid must be a single value/)
+    end
+  end
+
+  it 'refuses a collection inside a list of texts' do
+    [[%w[a b]], { a: 'x' }].each do |value|
+      transaction = SEPA::CreditTransferTransaction.new(regulatory_reportings: [{ details: [{ information: value }] }])
+      expect(transaction.errors_on(:regulatory_reportings)).to include(/information 0 must be a String/)
+    end
+  end
+
   it 'rejects a Hash given in place of an object' do
     message = direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08)
 

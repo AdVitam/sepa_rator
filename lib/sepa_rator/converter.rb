@@ -4,8 +4,12 @@ module SEPA
   module Converter
     KINDS = %i[text identifier code verbatim decimal date nested].freeze
     CHARSET_KINDS = %i[text identifier nested].freeze
-    NESTED_TEXTS = %i[additional_remittance_information name type type_proprietary information instruction_info].freeze
-    NESTED_CODES = %i[code indicator country currency channel_type].freeze
+    # Single values of the nested hashes; `information`, which is a text, can also be a list.
+    NESTED_KINDS = {
+      code: :code, indicator: :code, country: :code, currency: :code, channel_type: :code,
+      name: :text, type: :text, type_proprietary: :text, instruction_info: :text,
+      id: :verbatim, date: :date, value: :number
+    }.freeze
     ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
 
     # A blank `text`, `verbatim` or `nested` value becomes nil. A blank code, identifier or
@@ -38,6 +42,8 @@ module SEPA
       def code(value) = Charset.sanitize(value)
       alias identifier code
 
+      def number(value) = value.is_a?(Numeric) ? value : text(value)
+
       def refuse_collection(attribute, value)
         raise SEPA::ValidationError, "#{attribute} must be a single value, got #{value.class}" if value.is_a?(Array) || value.is_a?(Hash)
       end
@@ -61,23 +67,21 @@ module SEPA
 
       def nested(value)
         copy(value) do |entry, key|
-          case key
-          when :date then date(entry)
-          when *NESTED_CODES then code(entry).freeze
-          when :value then entry.is_a?(Numeric) ? entry : text(entry).freeze
-          else text(entry).freeze
-          end
+          converted = public_send(NESTED_KINDS.fetch(key, :text), entry)
+          converted.is_a?(String) ? converted.freeze : converted
         end
       end
 
-      def nested_charset(value, attribute, charset)
-        copy(value, attribute) { |entry, key| NESTED_TEXTS.include?(key) ? charset.text(entry).freeze : entry }
+      def nested_charset(value, charset)
+        copy(value) { |entry, key| NESTED_KINDS.fetch(key, :text) == :text ? charset.text(entry).freeze : entry }
       end
 
       private
 
       # Frozen copy of nested arrays and hashes, without their blank texts nor their empty entries.
       def copy(value, key = nil, &)
+        refuse_collection(key, value) if NESTED_KINDS.key?(key)
+
         result = case value
                  when Array then value.filter_map { |entry| copy(entry, key, &) }
                  when Hash then value.to_h { |name, entry| [name.to_s.to_sym, copy(entry, name.to_s.to_sym, &)] }.compact

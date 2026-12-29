@@ -41,7 +41,7 @@ module SEPA
       validate_regulatory_country(detail[:country], label)
       validate_regulatory_amount(detail[:amount], "#{label} amount")
       Array(detail[:information]).each_with_index do |line, index|
-        reject_reporting("#{label} information #{index} exceeds 35 characters") if line.to_s.length > 35
+        reject_reporting("#{label} information #{index} must be a String of at most 35 characters") unless line.is_a?(String) && line.length <= 35
       end
     end
 
