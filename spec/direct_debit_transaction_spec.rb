@@ -77,6 +77,15 @@ RSpec.describe SEPA::DirectDebitTransaction do
       expect(SEPA::DirectDebitTransaction.new(original_creditor_account: account).errors_on(:original_creditor_account))
         .to eq(['cannot hold iban, initiating_party_bic'])
     end
+
+    { iban: SEPA::TestData::DEBTOR_IBAN, bic: SEPA::TestData::DEBTOR_BIC, agent_lei: SEPA::TestData::LEI, clearing_id: '99001',
+      initiating_party_bic: SEPA::TestData::DEBTOR_BIC, initiating_party_lei: SEPA::TestData::LEI }.each do |field, value|
+      it "refuses #{field}" do
+        account = SEPA::CreditorAccount.new(name: 'Former', field => value)
+
+        expect(SEPA::DirectDebitTransaction.new(original_creditor_account: account).errors_on(:original_creditor_account)).to eq(["cannot hold #{field}"])
+      end
+    end
   end
 
   context 'Original Creditor Account with an address or contact' do
@@ -179,7 +188,7 @@ RSpec.describe SEPA::DirectDebitTransaction do
     around { |example| travel_to(Time.new(2025, 6, 15, 12, 0, 0)) { example.run } }
 
     it 'allows valid value' do
-      expect(SEPA::DirectDebitTransaction).to accept(nil, '', Date.today.next, '2025-06-16', for: :requested_date)
+      expect(SEPA::DirectDebitTransaction).to accept(nil, Date.today.next, '2025-06-16', for: :requested_date)
     end
 
     it 'does not allow invalid value' do

@@ -40,10 +40,9 @@ module SEPA
 
     private
 
-    # Setters turn a blank value into nil: only the character set can leave an empty text.
     def validate_text_survives_charset
       self.class.charset_attributes.each_key do |attribute|
-        errors.add(attribute, 'has no character the profile accepts') if emptied?(public_send(attribute))
+        errors.add(attribute, 'is empty or has no character the profile accepts') if emptied?(public_send(attribute))
       end
     end
 

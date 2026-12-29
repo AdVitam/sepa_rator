@@ -21,12 +21,14 @@ module SEPA
     convert :additional_remittance_information, to: :nested
 
     validates_length_of :name, within: 1..70
-    validates_length_of :structured_remittance_reference_type, :purpose_code, maximum: 4
+    validates_length_of :structured_remittance_reference_type, :purpose_code, within: 1..4, allow_nil: true
     validates_length_of :instruction, :reference, :structured_remittance_information, :structured_remittance_issuer, maximum: 35
     validates_length_of :ultimate_debtor_name, :ultimate_creditor_name, maximum: 70
     validates_length_of :remittance_information, maximum: 140
     validates_format_of :currency, with: /\A[A-Z]{3}\z/
     validates_format_of :uetr, with: UETR_REGEX, allow_nil: true
+    # `scor` would pass for a proprietary type.
+    validates_format_of :structured_remittance_reference_type, without: /[a-z]/, message: 'must be uppercase', allow_nil: true
     validates_inclusion_of :instruction_priority, in: %w[HIGH NORM], allow_nil: true
     validates_inclusion_of :charge_bearer, in: CHARGE_BEARERS, allow_nil: true
     validates_inclusion_of :batch_booking, in: [true, false]

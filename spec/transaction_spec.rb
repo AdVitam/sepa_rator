@@ -6,13 +6,6 @@ RSpec.describe SEPA::Transaction do
   describe :new do
     it 'has default for reference' do
       expect(SEPA::Transaction.new.reference).to eq('NOTPROVIDED')
-      expect(SEPA::Transaction.new(reference: '  ').reference).to eq('NOTPROVIDED')
-    end
-
-    it 'falls back to the default reference when the character set leaves nothing of it' do
-      charset = instance_double(SEPA::Charset, text: nil, identifier: nil)
-
-      expect(SEPA::Transaction.new(reference: '€').apply_charset(charset).reference).to eq('NOTPROVIDED')
     end
 
     it 'has default for batch_booking' do
@@ -20,7 +13,7 @@ RSpec.describe SEPA::Transaction do
     end
 
     it 'has default for currency' do
-      expect(SEPA::Transaction.new(currency: '').currency).to eq('EUR')
+      expect(SEPA::Transaction.new(currency: nil).currency).to eq('EUR')
     end
   end
 
@@ -109,11 +102,21 @@ RSpec.describe SEPA::Transaction do
       end
     end
 
-    it 'excludes unstructured remittance information, unless one of them is blank' do
+    it 'excludes unstructured remittance information, unless one of them is nil' do
       fields = { remittance_information: 'Invoice 1', structured_remittance_information: reference }
 
       expect(SEPA::Transaction.new(fields).errors_on(:base)).not_to be_empty
-      fields.each_key { |field| expect(SEPA::Transaction.new(fields.merge(field => '')).errors_on(:base)).to be_empty }
+      fields.each_key { |field| expect(SEPA::Transaction.new(fields.merge(field => nil)).errors_on(:base)).to be_empty }
+    end
+  end
+
+  context 'Structured remittance reference type' do
+    it 'accepts a code or a proprietary type' do
+      expect(SEPA::Transaction).to accept(nil, 'SCOR', 'QRR', for: :structured_remittance_reference_type)
+    end
+
+    it 'does not accept a lowercase code, which would pass for a proprietary type' do
+      expect(SEPA::Transaction).not_to accept('scor', 'Scor', 'qrr', 'SCORE', for: :structured_remittance_reference_type)
     end
   end
 

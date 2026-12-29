@@ -130,7 +130,7 @@ RSpec.describe SEPA::Profiles::SPS do
     it 'has no other type than SCOR and QRR' do
       attributes = { structured_remittance_information: 'ABC123' }
 
-      %w[qrr RADM IPI].each do |type|
+      %w[RADM IPI].each do |type|
         expect { transfer({ **payment, **attributes, structured_remittance_reference_type: type }) }
           .to raise_error(SEPA::ValidationError, /structured_remittance_reference_type "#{type}" is not allowed/)
       end
@@ -158,6 +158,17 @@ RSpec.describe SEPA::Profiles::SPS do
       expect(xml).to have_xml('//DbtrAgt/FinInstnId/ClrSysMmbId/MmbId', '762')
       expect(xml).to have_xml('//CdtrAgt/FinInstnId/ClrSysMmbId/MmbId', '9000')
     end
+  end
+
+  it 'keeps the Swiss clearing_id for CH and LI accounts' do
+    foreign = { **domestic, iban: SEPA::TestData::CT_TX_IBAN, clearing_id: '50050000' }
+
+    %w[CHF EUR].each do |currency|
+      expect { transfer({ **foreign, currency: currency }) }.to raise_error(SEPA::ValidationError, /\] clearing_id is a Swiss bank code/)
+    end
+    expect { transfer({ **domestic, iban: 'LI21088100002324013AA', clearing_id: '8810' }) }.not_to raise_error
+    expect { transfer(domestic, { bic: nil, clearing_id: '50050000' }).to_xml }
+      .to raise_error(SEPA::ValidationError, /account\.clearing_id is a Swiss bank code/)
   end
 
   it 'rejects a BIC with a clearing_id' do

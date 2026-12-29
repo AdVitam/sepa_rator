@@ -22,8 +22,8 @@ Installation, first examples and the choice of a profile (`country:`, `version:`
 - [Validators](#validators)
 - [Upgrading from 2.x](#upgrading-from-2x)
 
-A blank text counts as `nil`. Lengths below are the widest ones: an older schema can be stricter, and the XSD has the
-last word in `to_xml`.
+A blank text counts as `nil`, but a blank code, reference or date is refused: leaving it out could change the payment.
+Lengths below are the widest ones: an older schema can be stricter, and the XSD has the last word in `to_xml`.
 
 ## Message
 
@@ -226,7 +226,8 @@ sct.add_transaction(name: 'Jane Doe', iban: 'DE21500500009876543210', amount: 50
 | `local_instrument` | `INST` or `ITP` | `INST` or `ITP`, in `CHF` to a CH or LI IBAN only |
 
 - **Banks**: your own bank needs no BIC, its clearing number (IID) is read from your CH or LI IBAN. `clearing_id`
-  sets an IID explicitly instead of a `bic`, on the account or for the creditor of a domestic payment.
+  sets an IID explicitly instead of a `bic`, on the account or for the creditor of a domestic payment. It goes with a CH
+  or LI IBAN only: identify a foreign bank by its `bic`.
 - **QR-bill**: a QR-IBAN (IID 30000 to 31999) goes with a `QRR` reference of 27 digits, in a domestic payment only.
   It cannot be your own account. For a QR-bill in EUR, pass `service_level: nil`.
 - **Creditor reference**: `SCOR`, the default and only other type. It must be an ISO 11649 reference (`RF…`) in a
@@ -256,7 +257,7 @@ Either a free text, `remittance_information`, or a structured block:
 | Attribute | Notes |
 |---|---|
 | `structured_remittance_information` | Creditor reference, max 35 characters |
-| `structured_remittance_reference_type` | `SCOR` (default), another ISO code (`RADM`, `RPIN`, `FXDR`, `DISP`, `PUOR`) or a proprietary type such as `QRR` |
+| `structured_remittance_reference_type` | `SCOR` (default), another ISO code (`RADM`, `RPIN`, `FXDR`, `DISP`, `PUOR`) or a proprietary type such as `QRR`, in uppercase |
 | `structured_remittance_issuer` | Issuer of the reference, max 35 characters |
 | `additional_remittance_information` | Array of up to 3 texts of 140 characters |
 
@@ -372,8 +373,8 @@ A field the schema does not have raises `SEPA::SchemaValidationError`. National 
 | Initiation source, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` | `:v13` | |
 
 DK and AT have no `:v13`/`:v12` schema of their own: these versions use the ISO one and accept every field. The old EPC
-schemas refuse all of these fields except `initiating_party_scheme`. In AT, only one of the `initiating_party_*`
-identifiers is allowed: it is written instead of your name in `InitgPty`.
+schemas refuse all of these fields except `initiating_party_scheme` and the unstructured form of `address`. In AT, only
+one of the `initiating_party_*` identifiers is allowed: it is written instead of your name in `InitgPty`.
 
 ## Errors
 
@@ -479,7 +480,8 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | A transaction is frozen once added, and so are `transactions` and `grouped_transactions` | Set everything in `add_transaction` |
 | The account is checked against the profile in `to_xml`, no longer in `new` | Rescue `SEPA::ValidationError` there |
 | A field the schema lacks fails in `to_xml`, not in `add_transaction` | Rescue `SEPA::SchemaValidationError` too, or `SEPA::Error` |
-| A nil or blank `service_level` in EUR is kept, no longer replaced by `SEPA` | Omit it, or pass `SEPA` |
+| `service_level: nil` is kept in EUR, no longer replaced by `SEPA`, and refused by the SEPA profiles | Omit it, or pass `SEPA` |
+| A blank text counts as `nil`: a blank `remittance_information` is left out of the file instead of being refused | Check it before, if it is required |
 | `original_creditor_account` with an IBAN, a BIC or a LEI, which were ignored, is refused | Keep the former name and identifier |
 | References with a leading, trailing or double `/` are refused | Rename them |
 | Structured and hybrid addresses need a town | Set `town_name` |

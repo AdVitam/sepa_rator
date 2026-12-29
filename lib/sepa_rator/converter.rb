@@ -2,12 +2,13 @@
 
 module SEPA
   module Converter
-    KINDS = %i[text identifier code decimal date nested].freeze
+    KINDS = %i[text identifier code verbatim decimal date nested].freeze
     CHARSET_KINDS = %i[text identifier nested].freeze
     NESTED_TEXTS = %i[additional_remittance_information name type type_proprietary information instruction_info].freeze
     ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
 
-    # Defines accessors whose writer turns a blank value into nil.
+    # A blank `text`, `verbatim` or `nested` value becomes nil. A blank code, identifier or
+    # date stays, for the validation to refuse: dropping it could change the payment.
     def convert(*attributes, **options)
       kind = options.fetch(:to)
       raise ArgumentError, "Converter '#{kind}' does not exist!" unless KINDS.include?(kind)
@@ -16,7 +17,10 @@ module SEPA
 
       attributes.each do |attribute|
         charset_attributes[attribute] = kind if CHARSET_KINDS.include?(kind)
-        define_method(:"#{attribute}=") { |value| instance_variable_set(:"@#{attribute}", Converter.public_send(kind, value)) }
+        define_method(:"#{attribute}=") do |value|
+          Converter.refuse_collection(attribute, value) unless kind == :nested
+          instance_variable_set(:"@#{attribute}", Converter.public_send(kind, value))
+        end
       end
     end
 
@@ -27,8 +31,15 @@ module SEPA
 
     class << self
       def text(value) = Charset.sanitize(value).presence
-      alias identifier text
-      alias code text
+      # Text the character set leaves alone.
+      alias verbatim text
+
+      def code(value) = Charset.sanitize(value)
+      alias identifier code
+
+      def refuse_collection(attribute, value)
+        raise SEPA::ValidationError, "#{attribute} must be a single value, got #{value.class}" if value.is_a?(Array) || value.is_a?(Hash)
+      end
 
       def decimal(value)
         return unless value
@@ -41,8 +52,8 @@ module SEPA
       def date(value)
         return value.respond_to?(:to_date) ? value.to_date : value unless value.is_a?(String)
 
-        value = text(value)
-        value&.match?(ISO_DATE) ? Date.iso8601(value) : value
+        value = code(value)
+        value.match?(ISO_DATE) ? Date.iso8601(value) : value
       rescue Date::Error
         value
       end
@@ -50,7 +61,7 @@ module SEPA
       def nested(value)
         copy(value) do |entry, key|
           case key
-          when :date then date(entry)
+          when :date then date(entry).presence
           when :value then entry.is_a?(Numeric) ? entry : text(entry).freeze
           else text(entry).freeze
           end

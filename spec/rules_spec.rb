@@ -83,6 +83,38 @@ RSpec.describe SEPA::Rules do
     expect(schemes.flat_map { |scheme| [scheme, *scheme.values] }).to all(be_frozen)
   end
 
+  describe 'references in every profile' do
+    def written(profile, reference)
+      message = if profile.family == :direct_debit
+                  build_dd(profile) { |sdd| sdd.add_transaction(direct_debit_transaction(reference: reference)) }
+                else
+                  build_ct(profile) { |sct| sct.add_transaction(credit_transfer_transaction(reference: reference)) }
+                end
+      message.transactions.first.reference
+    end
+
+    iso, others = SEPA::ProfileRegistry.all.partition { |profile| profile.id.match?(/\Aiso\.pain\.00[18]\.001/) }
+    chaps, sepa = others.partition { |profile| profile.id.start_with?('gb.sct') }
+
+    iso.each do |profile|
+      it("are left as they are in #{profile.id}") { expect(written(profile, 'Ré_1')).to eq('Ré_1') }
+    end
+
+    others.each do |profile|
+      it("are converted in #{profile.id}") { expect(written(profile, 'Ré_1')).to eq('Re-1') }
+    end
+
+    (iso + chaps).each do |profile|
+      it("accept any slash in #{profile.id}") { expect(written(profile, 'A//B')).to eq('A//B') }
+    end
+
+    sepa.each do |profile|
+      it "refuse a double slash in #{profile.id}" do
+        expect { written(profile, 'A//B') }.to raise_error(SEPA::ValidationError, /reference must not start or end/)
+      end
+    end
+  end
+
   describe SEPA::Rules::References do
     let(:profile) { SEPA::Profiles::EPC::SCT_09 }
 
@@ -128,6 +160,19 @@ RSpec.describe SEPA::Rules do
                                            creditor_identifier: 'NL53ZZZ091734220000', address: SEPA::CreditorAddress.new(without_town))
       expect { collect(SEPA::Profiles::CFONB::SDD_08, creditor_account: override) }
         .to raise_error(SEPA::ValidationError, /creditor_account\.address must include town_name/)
+
+      former = SEPA::CreditorAccount.new(name: 'Former', address: SEPA::Address.new(without_town))
+      expect { collect(SEPA::Profiles::CFONB::SDD_08, original_creditor_account: former) }
+        .to raise_error(SEPA::ValidationError, /original_creditor_account\.address must include town_name/)
+    end
+
+    it 'requires the town of a hybrid address where unstructured ones are accepted' do
+      unstructured = { country_code: 'FR', address_line1: '1 rue de Rivoli' }
+      [SEPA::Profiles::CFONB::SCT_09, SEPA::Profiles::EPC::SCT_09].each do |profile|
+        expect { transfer(profile, creditor_address: SEPA::Address.new(unstructured)) }.not_to raise_error
+        expect { transfer(profile, creditor_address: SEPA::Address.new(post_code: '75001', **unstructured)) }
+          .to raise_error(SEPA::ValidationError, /creditor_address must include town_name/)
+      end
     end
   end
 end

@@ -11,6 +11,7 @@ RSpec.describe SEPA::Converter do
         convert :label, to: :text
         convert :ref, to: :identifier
         convert :country, to: :code
+        convert :email, to: :verbatim
         convert :amount, to: :decimal
         convert :day, to: :date
         convert :entries, to: :nested
@@ -28,12 +29,23 @@ RSpec.describe SEPA::Converter do
       expect(instance.country).to eq('fr')
     end
 
-    it 'turns blank values into nil' do
-      %i[label ref country amount day entries].product([nil, '', " \n\t"]).each do |attribute, blank|
+    it 'turns a blank text into nil, and keeps a blank code, identifier or date' do
+      expected = { label: nil, email: nil, amount: nil, entries: nil, ref: '', country: '', day: '' }
+
+      expected.keys.product(['', " \n\t"]).each do |attribute, blank|
         instance = model.new
         instance.public_send(:"#{attribute}=", blank)
+        expect([attribute, instance.public_send(attribute)]).to eq([attribute, expected[attribute]])
 
+        instance.public_send(:"#{attribute}=", nil)
         expect(instance.public_send(attribute)).to be_nil
+      end
+    end
+
+    it 'refuses a collection given as a single value' do
+      %i[label ref country email amount day].product([%w[a b], { a: 1 }]).each do |attribute, value|
+        expect { model.new.public_send(:"#{attribute}=", value) }
+          .to raise_error(SEPA::ValidationError, "#{attribute} must be a single value, got #{value.class}")
       end
     end
 
@@ -56,9 +68,19 @@ RSpec.describe SEPA::Converter do
          creditor_account original_creditor_account batch_booking same_mandate_new_debtor_agent]
     end
 
-    [SEPA::DebtorAccount, SEPA::CreditorAccount, SEPA::Address, SEPA::ContactDetails,
-     SEPA::CreditTransferTransaction, SEPA::DirectDebitTransaction].each do |model|
-      it "are nil in every #{model.name} field" do
+    {
+      SEPA::DebtorAccount => %i[name],
+      SEPA::CreditorAccount => %i[name],
+      SEPA::Address => SEPA::Address::FIELDS - %i[country_code],
+      SEPA::ContactDetails => %i[name phone_number mobile_number fax_number email_address email_purpose url_address job_title
+                                 responsibility department other_contacts],
+      SEPA::CreditTransferTransaction => %i[name amount remittance_information structured_remittance_issuer ultimate_debtor_name ultimate_creditor_name
+                                            additional_remittance_information debtor_agent_instruction instruction_for_debtor_agent
+                                            instructions_for_creditor_agent regulatory_reportings],
+      SEPA::DirectDebitTransaction => %i[name amount remittance_information structured_remittance_issuer ultimate_debtor_name ultimate_creditor_name
+                                         additional_remittance_information]
+    }.each do |model, texts|
+      it "count as nil in the texts of #{model.name}, and are refused in any other field" do
         writers = model.public_instance_methods.grep(/\A[a-z_]+\d?=\z/)
         fields = writers.map { |name| name.to_s.delete_suffix('=').to_sym }.select { |name| model.method_defined?(name) } - objects_and_booleans
         expect(fields).not_to be_empty
@@ -67,7 +89,8 @@ RSpec.describe SEPA::Converter do
           instance = model.new
           instance.public_send(:"#{field}=", blank)
 
-          expect([field, instance.public_send(field)]).to eq([field, field == :reference ? 'NOTPROVIDED' : nil])
+          expect([field, instance.public_send(field).nil?]).to eq([field, texts.include?(field)])
+          expect([field, instance.errors_on(field)]).not_to eq([field, []]) unless texts.include?(field)
         end
       end
     end

@@ -12,7 +12,8 @@ module SEPA
 
     convert :name, :phone_number, :mobile_number, :fax_number,
             :email_purpose, :job_title, :responsibility, :department, to: :text
-    convert :name_prefix, :email_address, :url_address, :preferred_method, to: :code
+    convert :name_prefix, :preferred_method, to: :code
+    convert :email_address, :url_address, to: :verbatim
     # Array<Hash{channel_type:, id:}>
     convert :other_contacts, to: :nested
 

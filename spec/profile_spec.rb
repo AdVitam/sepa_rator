@@ -92,6 +92,10 @@ RSpec.describe SEPA::Profile do
       expect { base.with(validators: [Object.new]) }
         .to raise_error(ArgumentError, /validators contains .* which does not respond to \.validate/)
     end
+
+    it 'rejects a validator given without an array' do
+      expect { base.with(validators: validator_a) }.to raise_error(ArgumentError, /validators must be an Array, got SEPA::Rules::References/)
+    end
   end
 end
 

@@ -11,7 +11,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 ### Added
 
 - Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland
-- `clearing_id` (`ClrSysMmbId`) on accounts and credit transfers; without a BIC, SPS profiles read it from the debtor's CH or LI IBAN
+- `clearing_id` (`ClrSysMmbId`) on accounts and credit transfers; SPS profiles accept it with a CH or LI IBAN, and read the debtor's from it when there is no BIC
 - SPS rules (guide 2026): QR-IBAN with a checked `QRR` reference, checked creditor references, SEPA and domestic payments, instant payments in CHF
 - Greek, Bulgarian and typographic characters are transliterated instead of lost
 - Hybrid addresses: town and country with up to two address lines
@@ -37,11 +37,12 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written in `OrgnlDbtrAcct` (current EPC rulebook), except in `iso.pain.008.002.02` and `iso.pain.008.003.02`
 - **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
 - **BREAKING**: `same_mandate_new_debtor_agent` refuses anything but `true`, `false` and `nil`
-- **BREAKING**: SPS profiles refuse a `bic` combined with a `clearing_id`, a QR-IBAN without `QRR` reference or as the debtor account, `QRR` in a SEPA payment and any reference type other than `QRR` and `SCOR`
+- **BREAKING**: SPS profiles refuse a QR-IBAN without `QRR` reference or as the debtor account, `QRR` in a SEPA payment and any reference type other than `QRR` and `SCOR`
 - **BREAKING**: the account is checked against the profile in `to_xml`, no longer in `new`
 - **BREAKING**: profile validators receive each transaction in `add_transaction`, then the message in `to_xml`; `Profile#with` replaces `validators` and stages instead of merging them
-- **BREAKING**: an explicit nil or blank `service_level` is kept in EUR instead of becoming `SEPA`; SEPA profiles refuse it
-- Blank texts count as `nil`
+- **BREAKING**: an explicit `service_level: nil` is kept in EUR instead of becoming `SEPA`; SEPA profiles refuse it
+- **BREAKING**: a blank text is left out of the file instead of being refused; blank codes, references and dates are still refused
+- **BREAKING**: an Array or a Hash given as a text is refused instead of being written in its Ruby form
 - The 999,999,999.99 limit applies to SEPA payments only
 - XML generation is faster, and its cost is linear in the number of payment blocks
 - Documentation rewritten
@@ -65,6 +66,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Payments in different currencies no longer share a payment block
 - `batch_id` finds a reference the character set changed
 - Identical `creditor_account` objects share one payment block
+- Changing the string given as `message_identification` or `creation_date_time` no longer changes the message
 - Values dropped without an error are now written or refused, `original_creditor_account` included
 - `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation
 

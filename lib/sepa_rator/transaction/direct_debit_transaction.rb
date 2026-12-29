@@ -67,7 +67,13 @@ module SEPA
       super.merge(creditor_account.references.transform_keys { |field| "creditor_account.#{field}" })
     end
 
-    def postal_addresses = { debtor_address: debtor_address, 'creditor_account.address' => creditor_account&.address }
+    def postal_addresses
+      {
+        debtor_address: debtor_address,
+        'creditor_account.address' => creditor_account&.address,
+        'original_creditor_account.address' => original_creditor_account&.address
+      }
+    end
 
     private
 

@@ -5,7 +5,7 @@
 # Usage: validates :address, nested_model: SEPA::Address
 class NestedModelValidator < ActiveModel::EachValidator
   def validate_each(record, attribute, value)
-    return unless value
+    return if value.nil?
     return record.errors.add(attribute, "must be a #{options[:with]}, not #{value.class}") unless value.is_a?(options[:with])
     return if value.valid?
 

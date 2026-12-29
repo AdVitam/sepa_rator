@@ -33,6 +33,13 @@ RSpec.describe SEPA::Builders do
     end
   end
 
+  describe 'charge bearer' do
+    it 'defaults to SLEV with a service level only' do
+      expect(ct_xml(SEPA::Profiles::ISO::SCT_09)).to have_xml('//PmtInf/ChrgBr', 'SLEV')
+      expect(ct_xml(SEPA::Profiles::ISO::SCT_09, service_level: nil)).not_to have_xml('//ChrgBr')
+    end
+  end
+
   describe 'structured remittance information' do
     def reference_xml(profile, attributes)
       ct_xml(profile, remittance_information: nil, structured_remittance_information: '210000000003139471430009017', **attributes)
@@ -64,7 +71,7 @@ RSpec.describe SEPA::Builders do
     end
 
     it 'writes a creditor agent known by its clearing id only' do
-      xml = ct_xml(SEPA::Profiles::SPS::SCT_09, bic: nil, clearing_id: '00762', currency: 'CHF', service_level: nil)
+      xml = ct_xml(SEPA::Profiles::SPS::SCT_09, bic: nil, iban: swiss_iban, clearing_id: '00762', currency: 'CHF', service_level: nil)
 
       expect(children(xml, '//CdtrAgt/FinInstnId')).to eq %w[ClrSysMmbId]
       expect(xml).to have_xml('//CdtrAgt/FinInstnId/ClrSysMmbId/ClrSysId/Cd', 'CHBCC')

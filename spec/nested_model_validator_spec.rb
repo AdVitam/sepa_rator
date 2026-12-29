@@ -55,5 +55,9 @@ RSpec.describe NestedModelValidator do
       expect(parent).not_to be_valid
       expect(parent.errors[:child]).to eq(['must be a NestedChild, not NestedParent'])
     end
+
+    it 'does not mistake false for nil' do
+      expect(NestedParent.new(child: false)).not_to be_valid
+    end
   end
 end

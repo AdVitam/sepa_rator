@@ -51,6 +51,8 @@ module SEPA
         PROFILE_FAMILIES.include?(attrs[:family])
 
       { validators: :validate, transaction_stages: :call, payment_info_stages: :call, group_header_stages: :call }.each do |key, message|
+        raise ArgumentError, "Profile #{id} #{key} must be an Array, got #{attrs[key].class}" unless attrs[key].is_a?(Array)
+
         attrs[key] = attrs[key].dup.freeze
         invalid = attrs[key].find { |entry| !entry.respond_to?(message) }
         raise ArgumentError, "Profile #{id} #{key} contains #{invalid.inspect} which does not respond to .#{message}" if invalid

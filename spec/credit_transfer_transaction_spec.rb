@@ -20,7 +20,7 @@ RSpec.describe SEPA::CreditTransferTransaction do
     around { |example| travel_to(Time.new(2025, 6, 15, 12, 0, 0)) { example.run } }
 
     it 'allows valid value' do
-      expect(SEPA::CreditTransferTransaction).to accept(nil, '', Date.current, Date.current.next, '2025-06-15', Time.now, for: :requested_date)
+      expect(SEPA::CreditTransferTransaction).to accept(nil, Date.current, Date.current.next, '2025-06-15', Time.now, for: :requested_date)
     end
 
     it 'does not allow invalid value' do
@@ -49,13 +49,12 @@ RSpec.describe SEPA::CreditTransferTransaction do
       expect(service_level(service_level: 'URGP')).to eq('URGP')
       expect(service_level(service_level: nil)).to be_nil
       expect(service_level('service_level' => nil)).to be_nil
-      expect(service_level(service_level: '')).to be_nil
     end
   end
 
   context 'Local instrument and clearing id' do
     it 'allows valid value' do
-      expect(SEPA::CreditTransferTransaction).to accept(nil, '', 'INST', 'X' * 35, for: %i[local_instrument clearing_id])
+      expect(SEPA::CreditTransferTransaction).to accept(nil, 'INST', 'X' * 35, for: %i[local_instrument clearing_id])
     end
 
     it 'does not allow invalid value' do
@@ -65,7 +64,7 @@ RSpec.describe SEPA::CreditTransferTransaction do
 
   context 'Credit transfer mandate date of signature' do
     it 'allows valid value' do
-      expect(SEPA::CreditTransferTransaction).to accept(nil, '', Date.new(2020, 2, 29), '2020-02-29', for: :credit_transfer_mandate_date_of_signature)
+      expect(SEPA::CreditTransferTransaction).to accept(nil, Date.new(2020, 2, 29), '2020-02-29', for: :credit_transfer_mandate_date_of_signature)
     end
 
     it 'does not allow invalid value' do

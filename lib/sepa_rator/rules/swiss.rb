@@ -27,7 +27,10 @@ module SEPA
       private
 
       def validate_agent(record, profile, prefix = nil)
-        reject!(profile, "#{prefix}bic and #{prefix}clearing_id are mutually exclusive") if record.bic && record.clearing_id
+        return unless record.clearing_id
+
+        reject!(profile, "#{prefix}bic and #{prefix}clearing_id are mutually exclusive") if record.bic
+        reject!(profile, "#{prefix}clearing_id is a Swiss bank code, it requires a CH or LI iban: use the bic instead") unless self.class.iid(record.iban)
       end
 
       def validate_reference(record, profile)

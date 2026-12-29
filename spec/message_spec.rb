@@ -107,6 +107,15 @@ RSpec.describe SEPA::Message do
         end
       end
 
+      it 'keeps its own frozen copy' do
+        value = +'ABC'
+        subject.message_identification = value
+        value << '_é'
+
+        expect(subject.message_identification).to eq('ABC').and be_frozen
+        expect(DummyMessage.new(profile: DUMMY_PROFILE).message_identification).to be_frozen
+      end
+
       it 'denies argument other than String' do
         [123,
          nil,
@@ -146,6 +155,15 @@ RSpec.describe SEPA::Message do
           subject.creation_date_time = valid_dt
           expect(subject.creation_date_time).to eq(valid_dt)
         end
+      end
+
+      it 'keeps its own frozen copy' do
+        value = +'2017-01-05T12:28:52'
+        subject.creation_date_time = value
+        value.replace('x')
+
+        expect(subject.creation_date_time).to eq('2017-01-05T12:28:52').and be_frozen
+        expect(DummyMessage.new(profile: DUMMY_PROFILE).creation_date_time).to be_frozen
       end
 
       it 'accepts a Time and a DateTime' do

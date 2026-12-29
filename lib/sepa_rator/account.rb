@@ -14,7 +14,7 @@ module SEPA
     convert :clearing_id, to: :code
 
     validates_length_of :name, within: 1..70
-    validates_length_of :clearing_id, maximum: 35
+    validates_length_of :clearing_id, within: 1..35, allow_nil: true
     validates_with BICValidator, message: 'is invalid'
     validates_with IBANValidator
     validates_with LEIValidator, field_name: :agent_lei, message: 'is invalid'

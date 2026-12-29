@@ -27,8 +27,9 @@ module SEPA
 
     validates_inclusion_of :service_level, in: %w[SEPA URGP], allow_nil: true
     validates_inclusion_of :credit_transfer_mandate_frequency, in: FREQUENCY_CODES, allow_nil: true
-    validates_length_of :category_purpose, :instruction_for_debtor_agent_code, maximum: 4
-    validates_length_of :local_instrument, :clearing_id, :credit_transfer_mandate_id, maximum: 35
+    validates_length_of :category_purpose, :instruction_for_debtor_agent_code, within: 1..4, allow_nil: true
+    validates_length_of :local_instrument, :clearing_id, within: 1..35, allow_nil: true
+    validates_length_of :credit_transfer_mandate_id, maximum: 35
     validates_length_of :debtor_agent_instruction, :instruction_for_debtor_agent, maximum: 140
     validates :creditor_address, nested_model: Address, allow_nil: true
     validates :creditor_contact_details, nested_model: ContactDetails, allow_nil: true

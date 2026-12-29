@@ -81,9 +81,21 @@ RSpec.describe SEPA::CharsetApplicable do
   it 'counts a blank text as nil' do
     sct = credit_transfer_message(profile: SEPA::Profiles::EPC::SCT_13)
     sct.initiation_source_name = ' '
-    sct.add_transaction(credit_transfer_transaction(instruction: ' ', ultimate_debtor_name: ''))
+    sct.add_transaction(credit_transfer_transaction(ultimate_debtor_name: ' ', remittance_information: ''))
 
-    expect(sct.to_xml).not_to match(/InitnSrc|InstrId|UltmtDbtr/)
+    expect(sct.to_xml).not_to match(/InitnSrc|UltmtDbtr|RmtInf/)
+  end
+
+  it 'refuses a blank value that would change the payment' do
+    transfer = %i[reference requested_date currency service_level local_instrument charge_bearer category_purpose clearing_id]
+    collection = %i[sequence_type local_instrument requested_date currency original_mandate_id original_debtor_account]
+
+    transfer.each do |field|
+      expect { credit_transfer_message.add_transaction(credit_transfer_transaction(field => ' ')) }.to raise_error(SEPA::ValidationError), field.to_s
+    end
+    collection.each do |field|
+      expect { direct_debit_message.add_transaction(direct_debit_transaction(field => ' ')) }.to raise_error(SEPA::ValidationError), field.to_s
+    end
   end
 
   it 'rejects a Hash given in place of an object' do

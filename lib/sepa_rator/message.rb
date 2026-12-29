@@ -45,11 +45,11 @@ module SEPA
     end
 
     def initiation_source_name=(value)
-      @initiation_source_name = charset.text(Converter.text(value))
+      @initiation_source_name = source_text(:initiation_source_name, value)
     end
 
     def initiation_source_provider=(value)
-      @initiation_source_provider = charset.text(Converter.text(value))
+      @initiation_source_provider = source_text(:initiation_source_provider, value)
     end
 
     # Add a transaction to the message, validated against its own rules and the
@@ -122,11 +122,11 @@ module SEPA
 
       raise ArgumentError, "message_identification does not match #{MESSAGE_ID_REGEX}!" unless value.match?(MESSAGE_ID_REGEX)
 
-      @message_identification = value
+      @message_identification = value.dup.freeze
     end
 
     def message_identification
-      @message_identification ||= "MSG/#{SecureRandom.hex(14)}"
+      @message_identification ||= "MSG/#{SecureRandom.hex(14)}".freeze
     end
 
     # @param value [Time, DateTime, String] a String must be an ISO 8601 date and time
@@ -135,11 +135,11 @@ module SEPA
       raise ArgumentError, 'creation_date_time must be a Time, a DateTime or a String!' unless value.is_a?(String)
       raise ArgumentError, "creation_date_time does not match #{DATE_TIME_REGEX}!" unless value.match?(DATE_TIME_REGEX)
 
-      @creation_date_time = value
+      @creation_date_time = value.dup.freeze
     end
 
     def creation_date_time
-      @creation_date_time ||= Time.now.iso8601
+      @creation_date_time ||= Time.now.iso8601.freeze
     end
 
     # Find the PmtInf ID for the batch containing a transaction with the given reference.
@@ -163,6 +163,11 @@ module SEPA
     private
 
     def charset = profile.features.charset
+
+    def source_text(attribute, value)
+      Converter.refuse_collection(attribute, value)
+      charset.text(Converter.text(value))&.freeze
+    end
 
     def admit(model) = model.detach_nested_models.apply_charset(charset)
 
