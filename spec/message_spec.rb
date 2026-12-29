@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 class DummyTransaction < SEPA::Transaction
-  def valid? = true
+  clear_validators!
 end
 
 class DummyMessage < SEPA::Message
