@@ -48,9 +48,9 @@ module SEPA
 
     def element_label(element)
       return unless element
-      return "payment block #{element.at_css('PmtInfId').text}" if element.name == 'PmtInf'
+      return "payment block #{element.at_css('PmtInfId')&.text}" if element.name == 'PmtInf'
 
-      "transaction #{element.at_css('PmtId > EndToEndId').text}"
+      "transaction #{element.at_css('PmtId > EndToEndId')&.text}"
     end
 
     # Values can carry personal data (IBAN, names); element names cannot, and

@@ -106,6 +106,7 @@ modified.
 | `ultimate_debtor_name`, `ultimate_creditor_name` | When it is not the account holder, max 70 characters |
 
 A date is a `Date`, `Time`, `DateTime` or `'YYYY-MM-DD'` string. Bank holidays are not checked.
+A `Time` counts for the day it shows in its own zone: convert a UTC time first, with `in_time_zone`.
 
 ### Credit transfer
 
@@ -227,10 +228,10 @@ sct.add_transaction(name: 'Jane Doe', iban: 'DE21500500009876543210', amount: 50
 | `charge_bearer` | `SLEV` or `SHAR` | Any |
 | `local_instrument` | `INST` or `ITP` | `INST` or `ITP`, in `CHF` to a CH or LI IBAN only |
 
-- **Banks**: your own bank needs no BIC, its clearing number (IID) is read from your CH or LI IBAN. `clearing_id`
-  sets an IID explicitly instead of a `bic`, on the account or for the creditor of a domestic payment. It goes with a CH
-  or LI IBAN only: identify a foreign bank by its `bic`. In `:v09`, an `agent_lei` alone is not enough for the bank of a
-  foreign account.
+- **Banks**: your own bank needs no BIC, its clearing number (IID) is read from your CH or LI IBAN. `clearing_id` sets
+  an IID explicitly instead of a `bic`, on the account or for the creditor of a domestic payment. It goes with a CH or
+  LI IBAN only: identify a foreign bank by its `bic`, required unless the payment is a SEPA one. In `:v09`, an
+  `agent_lei` alone is not enough for the bank of a foreign account.
 - **QR-bill**: a QR-IBAN (IID 30000 to 31999) goes with a `QRR` reference of 27 digits, in a domestic payment only.
   It cannot be your own account. For a QR-bill in EUR, pass `service_level: nil`.
 - **Creditor reference**: `SCOR`, the default and only other type. It must be an ISO 11649 reference (`RF…`) in a
@@ -488,7 +489,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | Change in 3.0 | What to do |
 |---|---|
 | Ruby 3.3 and Nokogiri 1.17 are required | Upgrade them |
-| `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12`. These schemas have shorter addresses: `town_name` 35 characters and `street_name` 70, instead of 140 | Shorten them, or pass `version: :v13` or `:v12` |
+| `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12`. These schemas have shorter fields: `street_name` 70 characters, `town_name`, `town_location_name`, `district_name` and `building_name` 35, instead of 140, and `initiating_party_identifier` 35 instead of 256 | Shorten them, or pass `version: :v13` or `:v12` |
 | For the same reason, `:latest` refuses `care_of`, `unit_number`, `url_address`, `initiation_source_*`, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` and `type_proprietary` | Drop them, or pass `version: :v13` or `:v12` |
 | `:de`, `:at` and `:ch` (credit transfers) without `version:` are now checked against a national XSD, which refuses fields that passed, such as contact details, `agent_lei` or `uetr` | Add the [companion gem](README.md#installation) and check the [fields](#fields-by-version-and-profile) you use, or pass `version: :v13` or `:v12` |
 | `requested_date` defaults to today or tomorrow instead of 1999-01-01, now refused | Drop 1999-01-01, pass a real date or none |
@@ -499,7 +500,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `service_level: nil` is kept in EUR, no longer replaced by `SEPA`, and refused by the SEPA profiles | Omit it, or pass `SEPA` |
 | A blank text counts as `nil`: a blank `remittance_information` is left out of the file instead of being refused | Check it before, if it is required |
 | `original_creditor_account` with an IBAN, a BIC or a LEI, which were ignored, is refused | Keep the former name and identifier |
-| References with a leading, trailing or double `/` are refused, mandate references included | Rename them. If your bank accepts them in mandates already signed, use a [custom profile](#custom-profiles) without `Rules::References` |
+| References and identifiers with a leading, trailing or double `/` are refused, `message_identification`, `initiating_party_identifier` and mandate references included | Rename them. If your bank accepts them in mandates already signed, use a [custom profile](#custom-profiles) without `Rules::References` |
 | Structured and hybrid addresses need a town, a country alone is refused | Set `town_name` |
 | `\|` is refused in `message_identification`, `creation_date_time` must be a full ISO 8601 date and time | Pass a `Time` |
 | `initiation_source_provider` alone is refused | Set `initiation_source_name` too |
@@ -510,7 +511,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `SEPA::DebtorAddress` and `SEPA::CreditorAddress`, which added nothing, are gone | Use `SEPA::Address` |
 | In a direct debit, `address` or `agent_lei` of the message account is refused when every transaction has its own `creditor_account` | Set them on these accounts |
 | `SMNDA` is written in `OrgnlDbtrAcct` and cannot be combined with `original_debtor_account` | Set only one of them |
-| Custom profiles: `capabilities`, `supports?`, `accepts?`, `extras`, `aliases:` and `Builders::Context#group` are gone | Remove them, the XSD does this work |
+| Custom profiles: `capabilities`, `supports?`, `accepts?`, `extras`, `aliases:` and `Builders::Context#group` are gone | Remove them, the XSD does this work. To refuse a field your XSD allows, add a [validator](#custom-profiles) |
 | `ProfileFeatures#merge` and `#[]` are gone | Use `with` and the method of the feature: `features.charset` |
 | Custom profiles: `accept_transaction`, `min_amount`, `requires_bic` and the address flags are gone | Add a validator, see [Custom profiles](#custom-profiles) |
 | `Profile#with` replaces `validators:` and the stages instead of merging them | Pass the full array: `[*profile.validators, mine]` |
@@ -518,6 +519,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | Custom profiles: the builders duplicated in `Builders::CreditTransfer` and `Builders::DirectDebit` are gone | Use `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction` |
 | A reference type or issuer without `structured_remittance_information`, and unknown keys in nested hashes, are refused | Remove them, they were ignored |
 | `:ch`: a QR-IBAN without a `QRR` reference, an invalid `SCOR` reference in a domestic payment and any other reference type are refused | Fix the reference, see [Switzerland](#switzerland) |
+| `:ch`: the `bic` of a foreign creditor is required, except in a SEPA payment | Set it |
 | `:ch`: a `QRR` reference is refused in a SEPA payment, the default in EUR | Pass `service_level: nil` for a QR-bill in EUR |
 | `:ch`: a QR-IBAN is refused as your own account | Use the ordinary IBAN of the account |
 | `SEPA::BICValidator::V03_REGEX` and `V09_REGEX` are gone | Use `REGEX` |

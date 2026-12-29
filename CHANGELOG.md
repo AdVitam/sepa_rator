@@ -38,6 +38,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
 - **BREAKING**: `same_mandate_new_debtor_agent` refuses anything but `true`, `false` and `nil`
 - **BREAKING**: SPS profiles refuse a QR-IBAN without `QRR` reference or as the debtor account, `QRR` in a SEPA payment and any reference type other than `QRR` and `SCOR`, and invalid `SCOR` references in domestic payments
+- **BREAKING**: SPS profiles require the `bic` of a foreign creditor, except in a SEPA payment
 - **BREAKING**: the account is checked against the profile in `to_xml`, no longer in `new`
 - **BREAKING**: profile validators receive each transaction, frozen, in `add_transaction`, then the message in `to_xml`; `Profile#with` replaces `validators` and stages instead of merging them
 - **BREAKING**: an explicit `service_level: nil` is kept in EUR instead of becoming `SEPA`; SEPA profiles refuse it

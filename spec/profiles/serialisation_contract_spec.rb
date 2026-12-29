@@ -4,7 +4,7 @@ require 'spec_helper'
 require 'yaml'
 
 module SerialisationContract
-  # field => [value, marker expected in the XML]
+  # field => [value, markers expected in the XML]; lists have two entries, for the second not to be lost
   ACCOUNT = {
     agent_lei: [SEPA::TestData::LEI, "<LEI>#{SEPA::TestData::LEI}</LEI>"],
     clearing_id: ['99001', '<MmbId>99001</MmbId>'],
@@ -20,6 +20,7 @@ module SerialisationContract
   TRANSACTION = {
     agent_lei: [SEPA::TestData::LEI, "<LEI>#{SEPA::TestData::LEI}</LEI>"],
     instruction: %w[INSTRMARKER <InstrId>INSTRMARKER</InstrId>],
+    requested_date: [Date.new(2999, 12, 30), '2999-12-30</'],
     batch_booking: [false, '<BtchBookg>false</BtchBookg>'],
     instruction_priority: %w[HIGH <InstrPrty>HIGH</InstrPrty>],
     purpose_code: %w[SALA <Purp>],
@@ -29,7 +30,7 @@ module SerialisationContract
     structured_remittance_information: %w[RF18539007547034 <Ref>RF18539007547034</Ref>],
     structured_remittance_reference_type: %w[RADM <Cd>RADM</Cd>],
     structured_remittance_issuer: %w[ISSUERMARKER <Issr>ISSUERMARKER</Issr>],
-    additional_remittance_information: [['Extra Marker'], '<AddtlRmtInf>Extra Marker</AddtlRmtInf>'],
+    additional_remittance_information: [['Extra Marker', 'Extra Other'], '<AddtlRmtInf>Extra Marker</AddtlRmtInf>', '<AddtlRmtInf>Extra Other</AddtlRmtInf>'],
     charge_bearer: %w[SHAR <ChrgBr>SHAR</ChrgBr>],
     currency: %w[CHF Ccy="CHF"]
   }.freeze
@@ -41,8 +42,11 @@ module SerialisationContract
     debtor_agent_instruction: ['Batch Marker', 'Batch Marker</InstrForDbtrAgt>'],
     instruction_for_debtor_agent: ['Agent Marker', 'Agent Marker</Instr'],
     instruction_for_debtor_agent_code: %w[ABCD <Cd>ABCD</Cd>],
-    instructions_for_creditor_agent: [[{ code: 'HOLD', instruction_info: 'Info Marker' }], '<InstrInf>Info Marker</InstrInf>'],
-    regulatory_reportings: [[{ indicator: 'CRED', details: [{ information: ['Report Marker'] }] }], '<Inf>Report Marker</Inf>'],
+    instructions_for_creditor_agent: [[{ code: 'HOLD', instruction_info: 'Info Marker' }, { code: 'PHOB', instruction_info: 'Info Other' }],
+                                      '<InstrInf>Info Marker</InstrInf>', '<InstrInf>Info Other</InstrInf>'],
+    regulatory_reportings: [[{ indicator: 'CRED', details: [{ information: %w[INF1 INF2] }, { information: %w[INF3] }] },
+                             { indicator: 'CRED', details: [{ information: %w[INF4] }] }],
+                            '<Inf>INF1</Inf>', '<Inf>INF2</Inf>', '<Inf>INF3</Inf>', '<Inf>INF4</Inf>'],
     credit_transfer_mandate_id: %w[MANDATEMARKER <MndtId>MANDATEMARKER</MndtId>],
     credit_transfer_mandate_date_of_signature: [Date.new(2020, 2, 29), '<DtOfSgntr>2020-02-29</DtOfSgntr>'],
     credit_transfer_mandate_frequency: %w[MNTH <Tp>MNTH</Tp>],
@@ -51,6 +55,7 @@ module SerialisationContract
   ).freeze
   DIRECT_DEBIT = TRANSACTION.merge(
     local_instrument: %w[B2B <Cd>B2B</Cd>],
+    mandate_date_of_signature: [Date.new(2020, 2, 29), '<DtOfSgntr>2020-02-29</DtOfSgntr>'],
     sequence_type: %w[RCUR <SeqTp>RCUR</SeqTp>],
     original_mandate_id: %w[OLDMANDATE <OrgnlMndtId>OLDMANDATE</OrgnlMndtId>],
     original_debtor_account: %w[NL08RABO0135742099 <IBAN>NL08RABO0135742099</IBAN>],
@@ -118,10 +123,10 @@ RSpec.describe SEPA::ProfileRegistry do
 
   SerialisationContract::SCENARIOS.each do |family, targets|
     targets.each do |target, fields|
-      fields.each do |field, (value, marker)|
+      fields.each do |field, (value, *markers)|
         it "writes or rejects #{family} #{target}.#{field} in every profile" do
           attributes = { **SerialisationContract::COMPANIONS.fetch(field, {}), field => value }
-          outcomes = profiles(family).group_by { |profile| outcome(profile, target, attributes, marker) }
+          outcomes = profiles(family).group_by { |profile| outcome(profile, target, attributes, *markers) }
 
           refused = profiles(family).select { |profile| SerialisationContract::REFUSED.dig(profile.id, target.to_s)&.include?(field.to_s) }
 
@@ -132,7 +137,7 @@ RSpec.describe SEPA::ProfileRegistry do
         next unless SerialisationContract::COMPANIONS.key?(field)
 
         it "writes or rejects #{family} #{target}.#{field} alone in every profile" do
-          lost = profiles(family).select { |profile| outcome(profile, target, { field => value }, marker) == :lost }
+          lost = profiles(family).select { |profile| outcome(profile, target, { field => value }, *markers) == :lost }
 
           expect(lost.map(&:id)).to be_empty
         end
@@ -145,7 +150,7 @@ RSpec.describe SEPA::ProfileRegistry do
         outcomes = profiles(family).to_h do |profile|
           refused = SerialisationContract::REFUSED.dig(profile.id, 'transaction').to_a.map(&:to_sym)
           fields = targets[:transaction].except(:creditor_account, alternative, *refused)
-          [profile.id, outcome(profile, :transaction, fields.transform_values(&:first), *fields.values.map(&:last))]
+          [profile.id, outcome(profile, :transaction, fields.transform_values(&:first), *fields.values.flat_map { |_value, *markers| markers })]
         end
 
         expect(outcomes.reject { |_id, outcome| outcome == :written }).to be_empty
@@ -164,8 +169,8 @@ RSpec.describe SEPA::ProfileRegistry do
   end
 
   it 'has a scenario for every optional field' do
-    always_set = %i[name iban bic amount reference requested_date remittance_information
-                    creditor_identifier mandate_id mandate_date_of_signature
+    always_set = %i[name iban bic amount reference remittance_information
+                    creditor_identifier mandate_id
                     message_identification creation_date_time]
     contact_details = SEPA::XmlBuilder::CONTACT_DETAILS_FIELDS.map(&:last) + %i[other_contacts preferred_method]
     credit_transfer, direct_debit = SerialisationContract::SCENARIOS.values_at(:credit_transfer, :direct_debit)

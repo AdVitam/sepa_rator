@@ -66,6 +66,14 @@ RSpec.describe SEPA::SchemaValidation do
       expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError) { |error| expect(error.transaction_references).to be_empty }
     end
 
+    it 'reports the missing identifiers of a custom profile' do
+      nameless = Class.new(SEPA::Builders::Stage) { def call = builder.PmtId }
+      profile = SEPA::Profiles::EPC::SCT_09.with(id: 'test.nameless', transaction_stages: [nameless, *SEPA::Profiles::EPC::SCT_09.transaction_stages.drop(1)])
+      sct = build_ct(profile) { |message| message.add_transaction(credit_transfer_transaction) }
+
+      expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError, /Element 'PmtId': Missing child element/)
+    end
+
     it 'redacts a long value of a built-in type, reported right after its element' do
       sct = credit_transfer_message(profile: SEPA::Profiles::ISO::SCT_09)
       sct.add_transaction(credit_transfer_transaction)

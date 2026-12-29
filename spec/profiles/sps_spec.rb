@@ -120,7 +120,7 @@ RSpec.describe SEPA::Profiles::SPS do
     end
 
     it 'is checked abroad when issued by ISO only' do
-      attributes = { **payment, iban: SEPA::TestData::CT_TX_IBAN, structured_remittance_information: 'FOO1' }
+      attributes = { **payment, iban: SEPA::TestData::CT_TX_IBAN, bic: SEPA::TestData::CT_TX_BIC, structured_remittance_information: 'FOO1' }
 
       expect(transfer(attributes).to_xml).to have_xml('//CdtrRefInf/Ref', 'FOO1')
       expect { transfer({ **attributes, structured_remittance_issuer: 'ISO' }) }
@@ -169,6 +169,13 @@ RSpec.describe SEPA::Profiles::SPS do
     expect { transfer({ **domestic, iban: 'LI21088100002324013AA', clearing_id: '8810' }) }.not_to raise_error
     expect { transfer(domestic, { bic: nil, clearing_id: '50050000' }).to_xml }
       .to raise_error(SEPA::ValidationError, /account\.clearing_id is a Swiss bank code/)
+  end
+
+  it 'requires the BIC of a foreign bank, except in a SEPA payment' do
+    foreign = { iban: SEPA::TestData::CT_TX_IBAN, bic: nil }
+
+    expect { transfer({ **domestic, **foreign }) }.to raise_error(SEPA::ValidationError, /bic is required for an iban other than CH or LI/)
+    expect(transfer(foreign).to_xml).to validate_against(profile.xsd_path)
   end
 
   it 'rejects a BIC with a clearing_id' do

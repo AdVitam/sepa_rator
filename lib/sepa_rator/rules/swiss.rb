@@ -19,7 +19,8 @@ module SEPA
           reject!(profile, 'account.iban must not be a QR-IBAN') if qr_iban?(record.account.iban)
         when CreditTransferTransaction
           validate_agent(record, profile)
-          reject!(profile, "local_instrument #{record.local_instrument.inspect} in CHF requires a CH or LI iban") if instant_abroad?(record)
+          reject!(profile, "local_instrument #{record.local_instrument.inspect} in CHF requires a CH or LI iban") if record.local_instrument && abroad?(record)
+          reject!(profile, 'bic is required for an iban other than CH or LI, except in a SEPA payment') if record.bic.nil? && abroad?(record)
           validate_reference(record, profile)
         end
       end
@@ -64,7 +65,7 @@ module SEPA
       end
 
       def domestic?(record) = record.service_level != 'SEPA' && !self.class.iid(record.iban).nil?
-      def instant_abroad?(record) = record.local_instrument && record.service_level != 'SEPA' && !domestic?(record)
+      def abroad?(record) = record.service_level != 'SEPA' && self.class.iid(record.iban).nil?
 
       def qr_iban?(iban) = self.class.qr_iban?(iban)
 
