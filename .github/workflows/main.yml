@@ -11,12 +11,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: [ '3.2', '3.3', '3.4', '4.0' ]
+        ruby: [ '3.3', '3.4', '4.0', '4.1' ]
         rails: [ '7.0', '7.1', '8.0', '8.1' ]
         exclude:
           - ruby: '4.0'
             rails: '7.0'
           - ruby: '4.0'
+            rails: '7.1'
+          - ruby: '4.1'
+            rails: '7.0'
+          - ruby: '4.1'
             rails: '7.1'
 
     name: Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }}
@@ -48,7 +52,7 @@ jobs:
     - name: Setup Ruby
       uses: ruby/setup-ruby@v1
       with:
-        ruby-version: '3.2'
+        ruby-version: '3.3'
         bundler-cache: true # 'bundle install' and cache gems
 
     - name: RSpec
