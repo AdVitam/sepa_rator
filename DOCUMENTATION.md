@@ -421,6 +421,7 @@ more, except these references, and `validation_errors` hides nothing. Both can h
 think twice before you log them.
 
 ```ruby
+sct = SEPA::CreditTransfer.new(version: :v09, name: 'Acme Ltd', iban: 'FR7630006000011234567890189')
 sct.add_transaction(
   name: 'Creditor AG', iban: 'DE37112589611964645802', amount: 10, reference: 'INV-124',
   creditor_address: SEPA::Address.new(town_name: 'A town name longer than 35 characters', country_code: 'DE')
