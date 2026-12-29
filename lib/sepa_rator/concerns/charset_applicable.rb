@@ -42,9 +42,19 @@ module SEPA
 
     # Leaves out the validation state of ActiveModel, which a copy shares with its original.
     def freeze
+      errors
       each_nested_model { |_name, nested| nested.freeze }
       super
     end
+
+    # ActiveModel 7 writes the validation context on the model itself.
+    def valid?(context = nil)
+      return super unless frozen?
+
+      copy = dup
+      copy.valid?(context).tap { errors.copy!(copy.errors) }
+    end
+    alias validate valid?
 
     private
 

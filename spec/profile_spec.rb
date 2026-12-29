@@ -98,6 +98,12 @@ RSpec.describe SEPA::Profile do
         .to raise_error(ArgumentError, /validators contains .* which does not respond to \.validate/)
     end
 
+    it 'rejects a nil among the validators and the stages' do
+      %i[validators transaction_stages payment_info_stages group_header_stages].each do |field|
+        expect { base.with(field => [nil]) }.to raise_error(ArgumentError, /#{field} contains nil/)
+      end
+    end
+
     it 'rejects a validator given without an array' do
       expect { base.with(validators: validator_a) }.to raise_error(ArgumentError, /validators must be an Array, got SEPA::Rules::References/)
     end
@@ -197,7 +203,7 @@ RSpec.describe SEPA::ProfileRegistry, '.all' do
       'iso.pain.008.002' => SEPA::Charset::EPC, 'iso.pain.008.003' => SEPA::Charset::EPC,
       'iso.' => SEPA::Charset::ISO, 'epc.' => SEPA::Charset::EPC, 'cfonb.' => SEPA::Charset::EPC,
       'nl.' => SEPA::Charset::EPC, 'gb.' => SEPA::Charset::EPC, 'dk.' => SEPA::Charset::DK,
-      'at.' => SEPA::Charset::AT, 'sps.' => SEPA::Charset::SPS
+      'at.' => SEPA::Charset::AT, 'sps.sct.' => SEPA::Charset::SPS, 'sps.sdd.' => SEPA::Charset::EPC
     }
   end
 

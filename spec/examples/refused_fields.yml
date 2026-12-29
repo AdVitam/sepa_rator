@@ -125,7 +125,7 @@ iso.pain.008.002.02 iso.pain.008.003.02 dk.sdd.02.gbic3:
   message: >-
     initiation_source_name initiation_source_provider
   account: >-
-    agent_lei clearing_id initiating_party_lei initiating_party_bic contact_details address
+    agent_lei clearing_id initiating_party_lei contact_details address
   transaction: >-
     agent_lei instruction_priority uetr structured_remittance_reference_type additional_remittance_information
     charge_bearer currency debtor_contact_details debtor_address

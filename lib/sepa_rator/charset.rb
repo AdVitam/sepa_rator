@@ -97,7 +97,7 @@ module SEPA
     end
 
     def self.utf8(value)
-      text = value.to_s
+      text = value.is_a?(BigDecimal) ? value.to_s('F') : value.to_s
       text = String.new(text, encoding: Encoding::UTF_8) if text.encoding == Encoding::BINARY
       return text if text.encoding == Encoding::UTF_8 && text.valid_encoding?
 

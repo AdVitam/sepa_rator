@@ -6,10 +6,9 @@ module SEPA
 
     validates_with CreditorIdentifierValidator, message: 'is invalid'
 
+    # The EPC allows one identifier. Spanish banks require this one (AEB guide), in addition to `CdtrSchmeId`.
     def initiating_party_id(builder, profile)
-      # Exclusive `InitgPty` allows a single `OrgId` child; the creditor
-      # identifier still reaches the bank through `CdtrSchmeId`.
-      identifier = creditor_identifier unless profile.features.exclusive_initiating_party
+      identifier = creditor_identifier if initiating_party_identifiers.empty? && profile.features.creditor_id_in_initiating_party
       build_organisation_id(builder, profile, identifier)
     end
 

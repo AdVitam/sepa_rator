@@ -61,7 +61,7 @@ require 'sepa_rator/message/credit_transfer'
 require 'sepa_rator/rules'
 
 # Profiles — loaded last, after message/transaction classes, stages and rules.
-# EPC, SPS and GB compose from ISO; CFONB, DK, AT and NL from EPC.
+# EPC, SPS and GB compose from ISO; CFONB, DK, AT, NL and SPS direct debits from EPC.
 require 'sepa_rator/profiles/iso'
 require 'sepa_rator/profiles/epc'
 require 'sepa_rator/profiles/cfonb'

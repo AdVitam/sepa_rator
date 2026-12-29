@@ -55,6 +55,11 @@ RSpec.describe SEPA::Transaction do
     it 'does not accept invalid value' do
       expect(SEPA::Transaction).not_to accept(nil, '', 0, -3, 0.001, 'xz', for: :amount)
     end
+
+    it 'tells an amount that is not positive from one that is not a number' do
+      [0, -3, 0.001].each { |amount| expect(SEPA::Transaction.new(amount: amount).errors_on(:amount)).to eq(['must be greater than 0']) }
+      expect(SEPA::Transaction.new(amount: 'xz').errors_on(:amount)).to eq(['is not a number'])
+    end
   end
 
   context 'Reference' do

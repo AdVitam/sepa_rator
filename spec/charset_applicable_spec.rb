@@ -27,6 +27,16 @@ RSpec.describe SEPA::CharsetApplicable do
     expect { transaction.creditor_account.address.town_name = 'Berlin' }.to raise_error(FrozenError)
   end
 
+  it 'can still be validated once frozen' do
+    [transaction, transaction.creditor_account].each do |model|
+      expect([model.valid?, model.validate, model.errors.to_a]).to eq([true, true, []])
+    end
+
+    invalid = SEPA::Address.new(country_code: 'xx').freeze
+    expect(invalid).not_to be_valid
+    expect(invalid.errors[:country_code]).not_to be_empty
+  end
+
   it 'leaves the objects of the caller unchanged and mutable' do
     expect(transaction.name).to eq('Muller')
     expect(transaction.debtor_address.town_name).to eq('Munchen')

@@ -369,7 +369,8 @@ RSpec.describe SEPA::CreditTransfer do
           expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf[4]/CtrlSum', '8.00')
         end
 
-        it 'counts the transactions of each payment block' do
+        it 'counts the transactions of the file and of each payment block' do
+          expect(xml).to have_xml('//GrpHdr/NbOfTxs', '6')
           expect(Nokogiri::XML(xml).remove_namespaces!.xpath('//PmtInf/NbOfTxs').map(&:text)).to eq(%w[1 1 1 1 2])
         end
       end

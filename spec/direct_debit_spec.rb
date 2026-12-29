@@ -470,6 +470,19 @@ RSpec.describe SEPA::DirectDebit do
           ibans.each.with_index(1) { |iban, position| expect(xml).to have_xml("//PmtInf[#{position}]/CdtrAcct/Id/IBAN", iban) }
         end
 
+        it 'separates creditors that only differ by their address' do
+          sdd = build_dd(SEPA::Profiles::EPC::SDD_08)
+          %w[Berlin Paris].each do |town|
+            sdd.add_transaction(direct_debit_transaction(creditor_account: SEPA::CreditorAccount.new(
+              name: 'Creditor Inc.', iban: 'NL08RABO0135742099', creditor_identifier: 'NL53ZZZ091734220000',
+              address: SEPA::Address.new(country_code: 'DE', town_name: town)
+            )))
+          end
+          xml = sdd.to_xml
+
+          %w[Berlin Paris].each.with_index(1) { |town, position| expect(xml).to have_xml("//PmtInf[#{position}]/Cdtr/PstlAdr/TwnNm", town) }
+        end
+
         it 'groups equal overrides, even held by distinct objects, in one PmtInf' do
           sdd = build_dd(sdd_02)
           3.times do |i|

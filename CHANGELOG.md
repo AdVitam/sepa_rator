@@ -47,6 +47,8 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: a boolean, a collection or an object given as a text is refused instead of being written in its Ruby form or ignored
 - **BREAKING**: credit transfers refuse the `agent_lei` of the creditor's bank without its `bic`, except in ISO and SPS profiles
 - **BREAKING**: direct debits refuse an `address` or `agent_lei` of the message account that no payment block writes
+- **BREAKING**: SPS direct debits follow the EPC guide: its character set, and addresses made of address lines only are accepted
+- **BREAKING**: direct debits write the creditor identifier in `InitgPty` only without an `initiating_party_*` (EPC guide), and never in CFONB profiles (CFONB guide)
 - `valid?` on a message also checks the rules of the profile
 - The 999,999,999.99 limit applies to SEPA payments only
 - XML generation is faster, and its cost is linear in the number of payment blocks
@@ -54,11 +56,12 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 ### Removed
 
-- **BREAKING**: profile `capabilities`, `supports?`, `accepts?`, `accept_transaction`, `extras`, `aliases:`, `ProfileFeatures#merge` and `#[]`, `Builders::Context#group` and the `min_amount`, `requires_bic` and address features; the XSD and `SEPA::Rules` replace them
+- **BREAKING**: profile `capabilities`, `supports?`, `accepts?`, `accept_transaction`, `extras`, `aliases:`, `ProfileFeatures#merge` and `#[]`, `Builders::Context#group`, the `family:` argument of `set_country_default` and the `min_amount`, `requires_bic`, `instr_for_cdtr_agt_code_type` and address features; the XSD and `SEPA::Rules` replace them
 - **BREAKING**: `SEPA::BICValidator::V03_REGEX` and `V09_REGEX`, replaced by `REGEX`
 - **BREAKING**: builders duplicated between credit transfers and direct debits, replaced by `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction`
 - **BREAKING**: `SEPA::DebtorAddress` and `SEPA::CreditorAddress`, replaced by `SEPA::Address`
-- **BREAKING**: undocumented helpers `Address#lines_only?` and `#uses_address_lines?`, `Transaction::DEFAULT_REQUESTED_DATE`, `SEPA::StageList` and `SEPA::Validators`
+- **BREAKING**: undocumented helpers `Address#lines_only?`, `#structured?` and `#uses_address_lines?`, `Transaction::DEFAULT_REQUESTED_DATE`, `SEPA::StageList` and `SEPA::Validators`
+- **BREAKING**: the unused schema `pain.008.001.02.chsdd.02.xsd` of `sepa_rator-sps`
 
 ### Fixed
 
@@ -78,6 +81,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Values dropped without an error are now written or refused, `original_creditor_account` included
 - `original_creditor_account` can be combined with `original_debtor_account` or SMNDA
 - `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation
+- `dk.sdd.02.gbic3` and the old EPC direct debit schemas accept `initiating_party_bic`
 
 ## [2.2.0] - 2026-11-25
 

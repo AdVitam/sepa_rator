@@ -160,6 +160,14 @@ RSpec.describe SEPA::Builders do
       expect { sdd.to_xml }.to raise_error(SEPA::SchemaValidationError)
     end
 
+    it 'writes the former creditor identifier given without a name' do
+      original = SEPA::CreditorAccount.new(creditor_identifier: 'NL53ZZZ091734220000')
+      xml = dd_xml(SEPA::Profiles::EPC::SDD_08, original_creditor_account: original)
+
+      expect(children(xml, '//OrgnlCdtrSchmeId')).to eq %w[Id]
+      expect(xml).to have_xml('//OrgnlCdtrSchmeId/Id/PrvtId/Othr/Id', 'NL53ZZZ091734220000')
+    end
+
     it 'writes or rejects the address and contact of the original creditor' do
       original = SEPA::CreditorAccount.new(name: 'Former', address: SEPA::Address.new(country_code: 'DE', town_name: 'Berlin'),
                                            creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER,
@@ -167,6 +175,29 @@ RSpec.describe SEPA::Builders do
 
       expect(children(dd_xml(SEPA::Profiles::ISO::SDD_08, original_creditor_account: original), '//OrgnlCdtrSchmeId')).to eq %w[Nm PstlAdr Id CtctDtls]
       expect { dd_xml(SEPA::Profiles::ISO::SDD_EPC_003_02, original_creditor_account: original) }.to raise_error(SEPA::SchemaValidationError)
+    end
+  end
+
+  describe 'creditor identifier in InitgPty' do
+    let(:lei) { { initiating_party_lei: SEPA::TestData::LEI } }
+    let(:bic) { { initiating_party_bic: SEPA::TestData::DEBTOR_BIC } }
+
+    it 'gives way to the identifiers of the sender, a single one being allowed' do
+      [SEPA::Profiles::EPC::SDD_08, SEPA::Profiles::ISO::SDD_08].each do |profile|
+        expect(dd_xml(profile)).to have_xml('//InitgPty/Id/OrgId/Othr/Id', SEPA::TestData::CREDITOR_IDENTIFIER)
+        expect(children(dd_xml(profile, {}, lei), '//InitgPty/Id/OrgId')).to eq %w[LEI]
+        expect(children(dd_xml(profile, {}, bic), '//InitgPty/Id/OrgId')).to eq %w[AnyBIC]
+      end
+    end
+
+    it 'is left out by the CFONB profiles' do
+      [SEPA::Profiles::CFONB::SDD_02, SEPA::Profiles::CFONB::SDD_08, SEPA::Profiles::CFONB::SDD_12].each do |profile|
+        xml = dd_xml(profile)
+
+        expect(children(xml, '//InitgPty')).to eq %w[Nm]
+        expect(xml).to have_xml('//CdtrSchmeId/Id/PrvtId/Othr/Id', SEPA::TestData::CREDITOR_IDENTIFIER)
+      end
+      expect(children(dd_xml(SEPA::Profiles::CFONB::SDD_08, {}, lei), '//InitgPty/Id/OrgId')).to eq %w[LEI]
     end
   end
 

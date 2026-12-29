@@ -58,7 +58,7 @@ Your own account: the debtor of a credit transfer, the creditor of a direct debi
 |---|---|
 | `name` | **Required**, max 70 characters |
 | `iban` | **Required**, uppercase, no space |
-| `creditor_identifier` | **Required** for a direct debit, which has no other identifier |
+| `creditor_identifier` | **Required** for a direct debit. It also identifies the sender of the file (`InitgPty`) without an `initiating_party_*`, except with `:fr` |
 | `bic` | 8 or 11 characters. Optional except in the old `pain.001.002.03` and `pain.008.002.02` |
 | `clearing_id` | National bank code instead of a BIC: [Swiss](#switzerland) credit transfers and ISO profiles only |
 | `agent_lei` | LEI of your bank |
@@ -153,7 +153,7 @@ sdd.add_transaction(
 |---|---|---|
 | Structured | `town_name`, plus any other field | All |
 | Hybrid | `town_name`, plus any other field and up to 2 address lines | All except `:at` in `:v09`/`:v08` |
-| Unstructured | `address_line1`, `address_line2` only | `:fr` and the countries on the generic EPC profile |
+| Unstructured | `address_line1`, `address_line2` only | `:fr`, `:ch` direct debits and the countries on the generic EPC profile |
 
 Exception: `:de` and `:at` in `:v03`/`:v02` and the old EPC schemas (`pain.001.002/003.03`, `pain.008.002/003.02`) only
 take the unstructured form. The raw ISO profiles have no rule of their own.
@@ -184,10 +184,10 @@ Texts are converted to the characters the profile accepts:
 
 | Profiles | Kept as is |
 |---|---|
-| EPC, CFONB, NL, GB, old EPC schemas | `a-z A-Z 0-9 / - ? : ( ) . , ' +` and space |
+| EPC, CFONB, NL, GB, SPS direct debits, old EPC schemas | `a-z A-Z 0-9 / - ? : ( ) . , ' +` and space |
 | DK | The same, plus `Ä Ö Ü ä ö ü ß & * $ %` |
 | AT | The same as EPC, plus umlauts, `ß & € @ _` and most ASCII punctuation |
-| SPS | ASCII, accented Latin letters and `€` |
+| SPS credit transfers | ASCII, accented Latin letters and `€` |
 | ISO | Everything |
 
 The others are replaced (EPC217-08):
@@ -219,7 +219,8 @@ sct.add_transaction(name: 'Jane Doe', iban: 'DE21500500009876543210', amount: 50
 
 ## Switzerland
 
-`country: :ch` writes SEPA payments and domestic ones, in CHF or EUR. Liechtenstein uses the generic EPC profile.
+`country: :ch` writes SEPA payments and domestic ones, in CHF or EUR. Its direct debits follow the EPC guide, as SIX asks:
+those in CHF (LSV+, BDD) are not supported. Liechtenstein uses the generic EPC profile.
 
 | | SEPA payment | Domestic payment |
 |---|---|---|
@@ -231,8 +232,8 @@ sct.add_transaction(name: 'Jane Doe', iban: 'DE21500500009876543210', amount: 50
 
 - **Banks**: your own bank needs no BIC, its clearing number (IID) is read from your CH or LI IBAN. `clearing_id` sets
   an IID explicitly instead of a `bic`, on the account or for the creditor of a domestic payment. It goes with a CH or
-  LI IBAN only: identify a foreign bank by its `bic`, required unless the payment is a SEPA one. In `:v09`, an
-  `agent_lei` alone is not enough for the bank of a foreign account.
+  LI IBAN only: identify a foreign bank by its `bic`, required for a creditor unless the payment is a SEPA one, and
+  always required in `:v09` when your own account is a foreign one, even with an `agent_lei`.
 - **QR-bill**: a QR-IBAN (IID 30000 to 31999) goes with a `QRR` reference of 27 digits, in a domestic payment only.
   It cannot be your own account. For a QR-bill in EUR, pass `service_level: nil`.
 - **Creditor reference**: `SCOR`, the default and only other type. It must be an ISO 11649 reference (`RF…`) in a
@@ -377,20 +378,18 @@ A field the schema does not have raises `SEPA::SchemaValidationError`. National 
 | `clearing_id` | All | All, except ISO and SPS credit transfers |
 | Contact details | All | DK, AT, SPS credit transfers in `:v09` |
 | `address` of the account | All | AT in `:v09`/`:v08`; AT and DK in `:v03`/`:v02` take the unstructured form only |
-| `initiating_party_bic`, direct debit | All | DK in `:v02` |
 | `initiating_party_scheme` | All | AT credit transfers |
 | Initiation source, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` | `:v13` | |
 
-DK and AT have no `:v13`/`:v12` schema of their own: these versions use the ISO one and accept every field. The old EPC
-schemas refuse all of these fields except the unstructured form of `address` and, in credit transfers,
-`initiating_party_bic`, `initiating_party_identifier` and `initiating_party_scheme`. In AT `:v03`/`:v02` and
-`:v09`/`:v08`, only one of the `initiating_party_*` identifiers is allowed: it is written instead of your name in
-`InitgPty`.
+DK and AT have no `:v13`/`:v12` schema of their own: these versions use the ISO one and accept every field except
+`clearing_id`. The old EPC schemas refuse all of these fields except the unstructured form of `address` and, in credit
+transfers, `initiating_party_scheme`. In AT `:v03`/`:v02` and `:v09`/`:v08`, only one of the `initiating_party_*`
+identifiers is allowed: it is written instead of your name in `InitgPty`.
 
 ## Errors
 
 These errors inherit from `SEPA::Error`. A misuse of the API (unknown profile, malformed `message_identification=` or
-`creation_date_time=`, …) raises an `ArgumentError`.
+`creation_date_time=`, …) raises an `ArgumentError`, and an unknown attribute an `ActiveModel::UnknownAttributeError`.
 
 | Error | Raised by | When |
 |---|---|---|
@@ -509,6 +508,8 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `same_mandate_new_debtor_agent` only takes `true`, `false` or `nil` | Convert `'1'` or `'true'` yourself |
 | Unknown characters become `.` instead of being removed | Clean them up before, if you mind |
 | A text the character set empties, such as `«»`, or whose letters and digits are all unknown, such as `王小明`, is refused | Pass `nil` or a real text |
+| `:ch` direct debits use the EPC characters: `Müller` becomes `Muller` | Nothing |
+| In a direct debit, `InitgPty` holds the creditor identifier only without an `initiating_party_*`, and never with `:fr` | Nothing, `CdtrSchmeId` always holds it |
 | A boolean, a collection or an object given as a text, a number or a date is refused in `new` and in the setters | Pass a `String`, or `nil` instead of `false` |
 | `agent_lei` of the creditor's bank without its `bic` is refused in credit transfers, except in the ISO and SPS profiles | Set the `bic`, or drop the LEI |
 | `SEPA::DebtorAddress` and `SEPA::CreditorAddress`, which added nothing, are gone | Use `SEPA::Address` |

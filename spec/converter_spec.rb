@@ -78,6 +78,18 @@ RSpec.describe SEPA::Converter do
       end
     end
 
+    it 'writes a BigDecimal in plain digits' do
+      expect(model.new.tap { |instance| instance.ref = BigDecimal('98765432101') }.ref).to eq('98765432101.0')
+    end
+
+    it 'freezes the texts, for a change to the string of the caller not to reach the file' do
+      instance = model.new
+      %i[label ref country email].each do |attribute|
+        instance.public_send(:"#{attribute}=", +'a@b.fr')
+        expect(instance.public_send(attribute)).to be_frozen, attribute.to_s
+      end
+    end
+
     it 'lists the kind of each attribute, inherited ones included' do
       child = Class.new(model) { convert :note, to: :text }
 
@@ -140,14 +152,6 @@ RSpec.describe SEPA::Converter do
 
     it 'rounds' do
       expect(described_class.decimal(1.345)).to eq(BigDecimal('1.35'))
-    end
-
-    it 'does not convert zero value' do
-      expect(described_class.decimal(0)).to be_nil
-    end
-
-    it 'does not convert negative value' do
-      expect(described_class.decimal(-3)).to be_nil
     end
 
     it 'does not convert invalid value' do

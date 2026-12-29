@@ -13,6 +13,8 @@ module SEPA
     :clearing_system,
     # PSA subsets: `InitgPty` holds exactly one of `Nm` or `Id`.
     :exclusive_initiating_party,
+    # `InitgPty` carries the creditor identifier when no `initiating_party_*` is given.
+    :creditor_id_in_initiating_party,
     # EPC AOS schemas carry SMNDA in `OrgnlDbtrAgt`; every later schema in `OrgnlDbtrAcct`.
     :smnda_in_debtor_agent
   ) do
@@ -26,6 +28,7 @@ module SEPA
         charset: Charset::ISO,
         clearing_system: nil,
         exclusive_initiating_party: false,
+        creditor_id_in_initiating_party: true,
         smnda_in_debtor_agent: false
       )
     end
@@ -56,8 +59,9 @@ module SEPA
         raise ArgumentError, "Profile #{id} #{key} must be an Array, got #{attrs[key].class}" unless attrs[key].is_a?(Array)
 
         attrs[key] = attrs[key].dup.freeze
-        invalid = attrs[key].find { |entry| !entry.respond_to?(message) }
-        raise ArgumentError, "Profile #{id} #{key} contains #{invalid.inspect} which does not respond to .#{message}" if invalid
+        attrs[key].each do |entry|
+          raise ArgumentError, "Profile #{id} #{key} contains #{entry.inspect} which does not respond to .#{message}" unless entry.respond_to?(message)
+        end
       end
 
       super

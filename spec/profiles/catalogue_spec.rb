@@ -49,7 +49,7 @@ RSpec.describe SEPA::Profiles do
     case id
     when /\Aiso\.pain\.00[18]\.00[23]/, /gbic3/, /\Aat\.\w+\.0[23]/ then %i[unstructured]
     when /\Aiso\./ then address_kinds
-    when /\A(epc|cfonb)\./ then %i[structured hybrid unstructured]
+    when /\A(epc|cfonb|sps\.sdd)\./ then %i[structured hybrid unstructured]
     when /\Aat\.\w+\.0[89]/ then %i[structured]
     else %i[structured hybrid]
     end

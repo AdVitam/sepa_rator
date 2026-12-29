@@ -37,7 +37,7 @@ module SEPA
     class << self
       def text(value) = Charset.sanitize(value).presence
       # Text the character set leaves alone.
-      def verbatim(value) = text(value)&.tr(Charset::INVALID, '.')
+      def verbatim(value) = text(value)&.tr(Charset::INVALID, '.').freeze
 
       def identifier(value) = Charset.sanitize(value)
 
@@ -63,7 +63,7 @@ module SEPA
         return unless value
 
         value = BigDecimal(value.to_s, exception: false)
-        value.round(2) if value&.finite? && value.positive?
+        value.round(2) if value&.finite?
       end
 
       # Leaves anything that is not a date as is, for the validation to report.

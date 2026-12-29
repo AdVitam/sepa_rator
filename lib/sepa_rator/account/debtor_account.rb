@@ -10,8 +10,6 @@ module SEPA
     validates_presence_of :initiating_party_identifier, if: :initiating_party_scheme
 
     def initiating_party_id(builder, profile)
-      return if initiating_party_identifiers.empty?
-
       build_organisation_id(builder, profile, initiating_party_identifier, scheme: initiating_party_scheme)
     end
 

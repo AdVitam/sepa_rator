@@ -38,6 +38,8 @@ module SEPA
     protected
 
     def build_organisation_id(builder, profile, identifier, scheme: nil)
+      return unless identifier || initiating_party_bic || initiating_party_lei
+
       builder.Id do
         builder.OrgId do
           builder.__send__(profile.features.org_bic_tag, initiating_party_bic) if initiating_party_bic
