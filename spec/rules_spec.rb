@@ -52,6 +52,21 @@ RSpec.describe SEPA::Rules do
     end
   end
 
+  it 'refuses to mix instant and ordinary transfers in DK only' do
+    message = lambda do |profile, instruments|
+      build_ct(profile) { |sct| instruments.each { |instrument| sct.add_transaction(credit_transfer_transaction(local_instrument: instrument)) } }
+    end
+
+    homogeneous = [[nil, nil], %w[INST INST]]
+    SEPA::Profiles::DK.constants.grep(/\ASCT_/).map { |name| SEPA::Profiles::DK.const_get(name) }.each do |profile|
+      expect { message.call(profile, [nil, 'INST']).to_xml }.to raise_error(SEPA::ValidationError, /\[#{profile.id}\] instant and ordinary transfers must not be mixed/)
+      homogeneous.each { |instruments| expect(message.call(profile, instruments).to_xml).to validate_against(profile.xsd_path) }
+    end
+    [SEPA::Profiles::EPC::SCT_09, SEPA::Profiles::NL::SCT_09].each do |profile|
+      expect(message.call(profile, [nil, 'INST']).to_xml.scan('<PmtInf>').size).to eq(2)
+    end
+  end
+
   it 'names the profile in the error' do
     expect { transfer(SEPA::Profiles::EPC::SCT_09, currency: 'CHF') }.to raise_error(SEPA::ValidationError, /\A\[epc\.sct\.09\] /)
   end

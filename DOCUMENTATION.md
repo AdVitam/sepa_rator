@@ -97,7 +97,7 @@ modified.
 | `reference` | End-to-end reference, max 35 characters. Default: `'NOTPROVIDED'` |
 | `instruction` | Reference for your bank only, max 35 characters |
 | `uetr` | Tracking identifier, a lowercase UUID v4 |
-| `requested_date` | Default and minimum: today for a credit transfer, tomorrow for a direct debit |
+| `requested_date` | Default and minimum: today for a credit transfer, tomorrow for a direct debit. Checked by `add_transaction` only: write the file the same day |
 | `batch_booking` | One booking per batch (`true`, the default) or per transaction (`false`) |
 | `remittance_information` | Max 140 characters, see [Remittance information](#remittance-information) |
 | `purpose_code` | Purpose of the transaction, max 4 characters (`SALA`, `PENS`, `SUPP`, …) |
@@ -210,7 +210,8 @@ sct.profile.features.charset.text('Müller & Söhne')[0, 70] # => "Muller + Sohn
 ## Instant credit transfers
 
 `local_instrument: 'INST'` asks for an instant transfer, in every profile except the old EPC schemas.
-`category_purpose: 'INST'` does not.
+`category_purpose: 'INST'` does not. With `:de`, a message cannot mix instant and ordinary transfers: the DK guide asks for
+one file each. Elsewhere, ask your bank.
 
 ```ruby
 sct = SEPA::CreditTransfer.new(name: 'Acme Ltd', iban: 'FR7630006000011234567890189')
@@ -438,8 +439,8 @@ end
 A validator is any object that answers `validate(record, profile)` and refuses a record by raising
 `SEPA::ValidationError` or by adding to `record.errors`. It is called by `add_transaction` with the transaction, frozen,
 then by `valid?` and `to_xml` with the message. `SEPA::Rules` holds the ones of the gem: `Payment`, `PostalAddress`,
-`References`, `BicOnly`, `SingleInitiatingParty`, `Swiss`, and the EPC sets `SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`,
-`SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
+`References`, `BicOnly`, `SingleInitiatingParty`, `SingleLocalInstrument`, `Swiss`, and the EPC sets `SEPA_TRANSFER`,
+`SEPA_TRANSFER_WITH_TOWN`, `SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
 
 ```ruby
 class ReferenceRequired

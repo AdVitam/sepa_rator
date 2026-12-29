@@ -10,7 +10,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 ### Added
 
-- Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland
+- Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland; DK profiles refuse to mix them with ordinary transfers in one message
 - `clearing_id` (`ClrSysMmbId`) in ISO profiles and SPS credit transfers; SPS requires a CH or LI IBAN, and reads the debtor's from it when there is no BIC
 - SPS rules (guide 2026): QR-IBAN with a checked `QRR` reference, checked creditor references, SEPA and domestic payments, instant payments in CHF
 - Greek, Bulgarian and typographic characters are transliterated instead of lost

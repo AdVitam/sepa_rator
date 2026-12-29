@@ -6,6 +6,7 @@ require 'sepa_rator/rules/payment'
 require 'sepa_rator/rules/postal_address'
 require 'sepa_rator/rules/references'
 require 'sepa_rator/rules/single_initiating_party'
+require 'sepa_rator/rules/single_local_instrument'
 require 'sepa_rator/rules/swiss'
 
 module SEPA
