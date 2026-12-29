@@ -49,6 +49,20 @@ RSpec.describe SEPA::Message do
     end
   end
 
+  describe 'collections' do
+    subject(:message) { DummyMessage.new(profile: DUMMY_PROFILE).tap { |message| message.add_transaction(amount: 1) } }
+
+    it 'cannot be changed without add_transaction' do
+      expect { message.transactions.shift }.to raise_error(FrozenError)
+      expect { message.grouped_transactions.clear }.to raise_error(FrozenError)
+      expect { message.grouped_transactions.values.first << DummyTransaction.new }.to raise_error(FrozenError)
+    end
+
+    it 'follow a transaction added after a first read' do
+      expect { message.add_transaction(amount: 1, currency: 'CHF') }.to change { message.grouped_transactions.size }.by(1)
+    end
+  end
+
   describe 'validation' do
     subject { DummyMessage.new(profile: DUMMY_PROFILE) }
 

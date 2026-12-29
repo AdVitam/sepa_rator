@@ -58,7 +58,7 @@ module SEPA
       end
 
       def nested_charset(value, attribute, charset)
-        copy(value, attribute) { |entry, key| NESTED_TEXTS.include?(key) ? charset.text(entry).presence.freeze : entry }
+        copy(value, attribute) { |entry, key| NESTED_TEXTS.include?(key) ? charset.text(entry).freeze : entry }
       end
 
       private

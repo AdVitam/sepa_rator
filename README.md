@@ -113,9 +113,9 @@ A country outside the SEPA area raises `SEPA::UnknownCountryError`.
 
 | | Credit transfer | Direct debit |
 |---|---|---|
-| `:latest` (default): in force in the EPC, CFONB, DK and SIX guides | `:v09` | `:v08` |
-| Previous version | `:v03` | `:v02` |
-| Newer, only if your bank asks for it | `:v13` | `:v12` |
+| `:latest` (default): in force in the EPC, CFONB, DK and SIX guides | `:v09` (`pain.001.001.09`) | `:v08` (`pain.008.001.08`) |
+| Previous version | `:v03` (`pain.001.001.03`) | `:v02` (`pain.008.001.02`) |
+| Newer, only if your bank asks for it | `:v13` (`pain.001.001.13`) | `:v12` (`pain.008.001.12`) |
 
 ```ruby
 SEPA::CreditTransfer.new(country: :fr, version: :v03, name: 'Acme SAS', iban: 'FR7630006000011234567890189')

@@ -13,7 +13,7 @@ module SEPA
         charge_bearer: [nil, 'SLEV'],
         clearing_id: [nil],
         amount: SEPA_AMOUNTS
-      }.freeze
+      }.each_value(&:freeze).freeze
 
       SEPA_COLLECTION = {
         currency: %w[EUR],
@@ -22,7 +22,7 @@ module SEPA
         instruction_priority: [nil],
         charge_bearer: [nil, 'SLEV'],
         amount: SEPA_AMOUNTS
-      }.freeze
+      }.each_value(&:freeze).freeze
 
       def initialize(*schemes)
         super()

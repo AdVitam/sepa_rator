@@ -27,6 +27,15 @@ RSpec.describe SEPA::Profiles::SPS do
       expect { transfer({ charge_bearer: 'DEBT' }) }.to raise_error(SEPA::ValidationError, /charge_bearer "DEBT"/)
     end
 
+    it 'writes one payment block per currency' do
+      sct = transfer({ **domestic, amount: 100 })
+      sct.add_transaction(credit_transfer_transaction(**domestic, currency: 'EUR', amount: 80))
+      xml = sct.to_xml
+
+      expect(xml).to have_xml('//PmtInf[1]/CtrlSum', '100.00')
+      expect(xml).to have_xml('//PmtInf[2]/CtrlSum', '80.00')
+    end
+
     it 'rejects the SEPA service level in CHF' do
       expect { transfer({ **domestic, service_level: 'SEPA' }) }.to raise_error(SEPA::ValidationError, /service_level "SEPA"/)
     end
@@ -55,6 +64,10 @@ RSpec.describe SEPA::Profiles::SPS do
       expect(xml).to validate_against(profile.xsd_path)
       expect(xml).to have_xml('//CdtrRefInf/Tp/CdOrPrtry/Prtry', 'QRR')
       expect(xml).to have_xml('//CdtrRefInf/Ref', qr_reference)
+    end
+
+    it 'accepts 0 as the check digit' do
+      expect { transfer({ **qr_payment, structured_remittance_information: '0' * 27 }) }.not_to raise_error
     end
 
     it 'requires a QR-IBAN' do
@@ -106,12 +119,18 @@ RSpec.describe SEPA::Profiles::SPS do
       end
     end
 
-    it 'accepts IPI in a domestic payment only, and no other type' do
-      attributes = { remittance_information: nil, structured_remittance_information: 'ABC123', structured_remittance_reference_type: 'IPI' }
+    it 'is checked abroad when issued by ISO only' do
+      attributes = { **payment, iban: SEPA::TestData::CT_TX_IBAN, structured_remittance_information: 'FOO1' }
 
-      expect(transfer({ **payment, **attributes }).to_xml).to have_xml('//CdtrRefInf/Tp/CdOrPrtry/Prtry', 'IPI')
-      expect { transfer(attributes) }.to raise_error(SEPA::ValidationError, /IPI reference is not allowed in a SEPA payment/)
-      %w[qrr RADM].each do |type|
+      expect(transfer(attributes).to_xml).to have_xml('//CdtrRefInf/Ref', 'FOO1')
+      expect { transfer({ **attributes, structured_remittance_issuer: 'ISO' }) }
+        .to raise_error(SEPA::ValidationError, /not a valid creditor reference/)
+    end
+
+    it 'has no other type than SCOR and QRR' do
+      attributes = { structured_remittance_information: 'ABC123' }
+
+      %w[qrr RADM IPI].each do |type|
         expect { transfer({ **payment, **attributes, structured_remittance_reference_type: type }) }
           .to raise_error(SEPA::ValidationError, /structured_remittance_reference_type "#{type}" is not allowed/)
       end
@@ -119,7 +138,7 @@ RSpec.describe SEPA::Profiles::SPS do
   end
 
   it 'rejects a QR-IBAN as the debtor account' do
-    expect { transfer(domestic, { iban: qr_iban }) }.to raise_error(SEPA::ValidationError, /account\.iban must not be a QR-IBAN/)
+    expect { transfer(domestic, { iban: qr_iban }).to_xml }.to raise_error(SEPA::ValidationError, /account\.iban must not be a QR-IBAN/)
     expect(SEPA::CreditTransfer.new(country: :ch, name: 'Debtor')).not_to be_valid
   end
 
@@ -144,11 +163,11 @@ RSpec.describe SEPA::Profiles::SPS do
   it 'rejects a BIC with a clearing_id' do
     expect { transfer({ **domestic, bic: 'POFICHBEXXX', clearing_id: '9000' }) }
       .to raise_error(SEPA::ValidationError, /bic and clearing_id are mutually exclusive/)
-    expect { transfer(domestic, { iban: iban, bic: 'POFICHBEXXX', clearing_id: '762' }) }
+    expect { transfer(domestic, { iban: iban, bic: 'POFICHBEXXX', clearing_id: '762' }).to_xml }
       .to raise_error(SEPA::ValidationError, /account\.bic and account\.clearing_id/)
   end
 
-  it 'writes an instant payment, in CHF only' do
+  it 'writes an instant payment, in CHF to a CH or LI IBAN only' do
     %w[INST ITP].each do |local_instrument|
       xml = transfer({ **domestic, local_instrument: local_instrument }).to_xml
 
@@ -157,6 +176,8 @@ RSpec.describe SEPA::Profiles::SPS do
     end
     expect { transfer({ **domestic, currency: 'EUR', local_instrument: 'INST' }) }
       .to raise_error(SEPA::ValidationError, /local_instrument "INST" is not allowed/)
+    expect { transfer({ **domestic, iban: SEPA::TestData::CT_TX_IBAN, local_instrument: 'INST' }) }
+      .to raise_error(SEPA::ValidationError, /local_instrument "INST" in CHF requires a CH or LI iban/)
   end
 
   it 'rejects an address without a country code' do

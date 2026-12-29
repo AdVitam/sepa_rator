@@ -58,9 +58,23 @@ RSpec.describe SEPA::DirectDebit do
       expect(sdd.batch_id('EXAMPLE REFERENCE 2')).to match(%r{#{message_id_regex}/2})
       expect(sdd.batch_id('EXAMPLE REFERENCE 3')).to match(%r{#{message_id_regex}/1})
     end
+
+    it 'finds a reference the character set changed' do
+      sdd = build_dd(SEPA::Profiles::EPC::SDD_08) { |message| message.add_transaction(direct_debit_transaction(reference: 'INV_2026_1')) }
+
+      expect([sdd.batch_id('INV_2026_1'), sdd.batch_id('INV-2026-1')]).to eq(sdd.batches * 2)
+      expect(sdd.batch_id('INV')).to be_nil
+    end
   end
 
   describe :batches do
+    it 'has one batch per currency' do
+      sdd = direct_debit_message
+      %w[EUR CHF EUR].each { |currency| sdd.add_transaction(direct_debit_transaction(currency: currency)) }
+
+      expect(sdd.batches.size).to eq(2)
+    end
+
     it 'returns an array of batch ids in the sepa message' do
       sdd = direct_debit_message
       sdd.add_transaction(direct_debit_transaction(reference: 'EXAMPLE REFERENCE 1'))
@@ -405,6 +419,11 @@ RSpec.describe SEPA::DirectDebit do
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[4]/PmtTpInf/SeqTp', 'FNAL')
         end
 
+        it 'sums up the whole message in the group header' do
+          expect(xml).to have_xml('//GrpHdr/NbOfTxs', '4')
+          expect(xml).to have_xml('//GrpHdr/CtrlSum', '15.00')
+        end
+
         it 'has multiple control sums' do
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[1]/CtrlSum', '1.00')
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[2]/CtrlSum', '2.00')
@@ -429,6 +448,26 @@ RSpec.describe SEPA::DirectDebit do
         it 'contains two payment_informations with <Cdtr>' do
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[1]/Cdtr/Nm', SEPA::TestData::CREDITOR_NAME)
           expect(xml).to have_xml('//Document/CstmrDrctDbtInitn/PmtInf[2]/Cdtr/Nm', 'Creditor Inc.')
+        end
+
+        it 'writes the account of the transaction instead of the one of the message' do
+          expect(xml).to have_xml('//PmtInf[1]/CdtrAcct/Id/IBAN', SEPA::TestData::DEBTOR_IBAN)
+          expect(xml).to have_xml('//PmtInf[2]/CdtrAcct/Id/IBAN', 'NL08RABO0135742099')
+          expect(xml).to have_xml('//PmtInf[2]/CdtrAgt/FinInstnId/BIC', 'RABONL2U')
+          expect(xml).to have_xml('//PmtInf[2]/CdtrSchmeId/Id/PrvtId/Othr/Id', 'NL53ZZZ091734220000')
+        end
+
+        it 'separates creditors that only differ by their IBAN' do
+          ibans = ['NL08RABO0135742099', SEPA::TestData::CT_TX_IBAN]
+          sdd = build_dd(sdd_02)
+          ibans.each do |iban|
+            sdd.add_transaction(direct_debit_transaction(creditor_account: SEPA::CreditorAccount.new(
+              name: 'Creditor Inc.', iban: iban, creditor_identifier: 'NL53ZZZ091734220000'
+            )))
+          end
+          xml = sdd.to_xml
+
+          ibans.each.with_index(1) { |iban, position| expect(xml).to have_xml("//PmtInf[#{position}]/CdtrAcct/Id/IBAN", iban) }
         end
 
         it 'groups equal overrides, even held by distinct objects, in one PmtInf' do
@@ -475,7 +514,7 @@ RSpec.describe SEPA::DirectDebit do
           xml = sdd.to_xml # raises on XSD violation
 
           doc = Nokogiri::XML(xml).remove_namespaces!
-          expected = profile.features.smnda_in_debtor_agent ? 'OrgnlDbtrAgt/FinInstnId/Othr/Id' : 'OrgnlDbtrAcct/Id/Othr/Id'
+          expected = profile.id.match?(/\Aiso\.pain\.008\.00[23]/) ? 'OrgnlDbtrAgt/FinInstnId/Othr/Id' : 'OrgnlDbtrAcct/Id/Othr/Id'
           expect(doc.at_xpath("//AmdmntInfDtls/#{expected}")&.text).to eq('SMNDA')
           expect(doc.xpath('//AmdmntInfDtls/OrgnlDbtrAgt | //AmdmntInfDtls/OrgnlDbtrAcct').size).to eq(1)
         end

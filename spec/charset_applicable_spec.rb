@@ -61,6 +61,31 @@ RSpec.describe SEPA::CharsetApplicable do
     expect(address.town_name).to eq('München')
   end
 
+  it 'rejects a text the character set empties' do
+    sct = credit_transfer_message(profile: SEPA::Profiles::EPC::SCT_13)
+    {
+      reference: '«»', remittance_information: '“”', ultimate_debtor_name: '„“',
+      instructions_for_creditor_agent: [{ code: 'HOLD', instruction_info: '«»' }],
+      regulatory_reportings: [{ indicator: 'CRED', details: [{ information: ['«»'] }] }],
+      creditor_address: SEPA::Address.new(country_code: 'FR', town_name: '«»')
+    }.each do |field, value|
+      expect { sct.add_transaction(credit_transfer_transaction(field => value)) }
+        .to raise_error(SEPA::ValidationError, /has no character the profile accepts/), field.to_s
+    end
+
+    sct.add_transaction(credit_transfer_transaction)
+    sct.initiation_source_name = '«»'
+    expect { sct.to_xml }.to raise_error(SEPA::ValidationError, /Initiation source name is too short/)
+  end
+
+  it 'counts a blank text as nil' do
+    sct = credit_transfer_message(profile: SEPA::Profiles::EPC::SCT_13)
+    sct.initiation_source_name = ' '
+    sct.add_transaction(credit_transfer_transaction(instruction: ' ', ultimate_debtor_name: ''))
+
+    expect(sct.to_xml).not_to match(/InitnSrc|InstrId|UltmtDbtr/)
+  end
+
   it 'rejects a Hash given in place of an object' do
     message = direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08)
 

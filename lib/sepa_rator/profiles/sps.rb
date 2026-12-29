@@ -8,16 +8,16 @@ module SEPA
       SEPA_PAYMENT = Rules::Payment::SEPA_TRANSFER.merge(
         local_instrument: [nil, 'INST', 'ITP'],
         charge_bearer: [nil, 'SLEV', 'SHAR']
-      ).freeze
+      ).each_value(&:freeze).freeze
 
       DOMESTIC_PAYMENT = {
         currency: %w[CHF EUR],
         service_level: [nil],
         local_instrument: [nil],
         amount: BigDecimal('0.01')..BigDecimal('9999999999.99')
-      }.freeze
+      }.each_value(&:freeze).freeze
 
-      DOMESTIC_INSTANT = DOMESTIC_PAYMENT.merge(currency: %w[CHF], local_instrument: %w[INST ITP]).freeze
+      DOMESTIC_INSTANT = DOMESTIC_PAYMENT.merge(currency: %w[CHF], local_instrument: %w[INST ITP]).each_value(&:freeze).freeze
 
       SCT = {
         features: { charset: Charset::SPS, clearing_system: 'CHBCC' },

@@ -1,0 +1,163 @@
+# Fields each group of profiles refuses, for the values of serialisation_contract_spec.rb.
+iso.pain.001.001.03:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei initiating_party_lei
+  transaction: >-
+    agent_lei uetr debtor_agent_instruction instruction_for_debtor_agent_code credit_transfer_mandate_id
+    credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency
+iso.pain.001.001.09:
+  message: >-
+    initiation_source_name initiation_source_provider
+  transaction: >-
+    instruction_for_debtor_agent_code credit_transfer_mandate_id credit_transfer_mandate_date_of_signature
+    credit_transfer_mandate_frequency
+iso.pain.001.002.03 iso.pain.001.003.03:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id initiating_party_lei contact_details address
+  transaction: >-
+    agent_lei uetr structured_remittance_reference_type additional_remittance_information charge_bearer currency
+    service_level local_instrument clearing_id debtor_agent_instruction instruction_for_debtor_agent
+    instruction_for_debtor_agent_code instructions_for_creditor_agent regulatory_reportings
+    credit_transfer_mandate_id credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency
+    creditor_contact_details creditor_address
+epc.sct.03 cfonb.sct.03 gb.sct.03 nl.sct.03:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei initiating_party_lei
+  transaction: >-
+    agent_lei uetr charge_bearer currency service_level clearing_id debtor_agent_instruction
+    instruction_for_debtor_agent_code credit_transfer_mandate_id credit_transfer_mandate_date_of_signature
+    credit_transfer_mandate_frequency
+epc.sct.09 cfonb.sct.09 gb.sct.09 nl.sct.09:
+  message: >-
+    initiation_source_name initiation_source_provider
+  transaction: >-
+    charge_bearer currency service_level clearing_id instruction_for_debtor_agent_code credit_transfer_mandate_id
+    credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency
+epc.sct.13 cfonb.sct.13 dk.sct.13.gbic5 gb.sct.13 at.sct.13 nl.sct.13:
+  transaction: >-
+    charge_bearer currency service_level clearing_id
+dk.sct.03.gbic3:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id initiating_party_lei contact_details address
+  transaction: >-
+    agent_lei uetr structured_remittance_reference_type additional_remittance_information charge_bearer currency
+    service_level clearing_id debtor_agent_instruction instruction_for_debtor_agent instruction_for_debtor_agent_code
+    instructions_for_creditor_agent regulatory_reportings credit_transfer_mandate_id
+    credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency creditor_contact_details
+    creditor_address
+dk.sct.09.gbic5:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id contact_details
+  transaction: >-
+    agent_lei uetr structured_remittance_reference_type additional_remittance_information charge_bearer currency
+    service_level clearing_id debtor_agent_instruction instruction_for_debtor_agent instruction_for_debtor_agent_code
+    instructions_for_creditor_agent regulatory_reportings credit_transfer_mandate_id
+    credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency creditor_contact_details
+sps.sct.03:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id initiating_party_lei
+  transaction: >-
+    agent_lei uetr structured_remittance_reference_type service_level clearing_id debtor_agent_instruction
+    instruction_for_debtor_agent_code credit_transfer_mandate_id credit_transfer_mandate_date_of_signature
+    credit_transfer_mandate_frequency
+sps.sct.09:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    clearing_id contact_details
+  transaction: >-
+    structured_remittance_reference_type service_level clearing_id instruction_for_debtor_agent_code
+    credit_transfer_mandate_id credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency
+    creditor_contact_details
+sps.sct.13:
+  account: >-
+    clearing_id
+  transaction: >-
+    structured_remittance_reference_type service_level clearing_id
+at.sct.03:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id initiating_party_lei contact_details address initiating_party_scheme
+  transaction: >-
+    agent_lei uetr structured_remittance_reference_type additional_remittance_information charge_bearer currency
+    service_level clearing_id debtor_agent_instruction instruction_for_debtor_agent instruction_for_debtor_agent_code
+    instructions_for_creditor_agent regulatory_reportings credit_transfer_mandate_id
+    credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency creditor_contact_details
+    creditor_address
+at.sct.09:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id contact_details address initiating_party_scheme
+  transaction: >-
+    agent_lei structured_remittance_reference_type additional_remittance_information charge_bearer currency
+    service_level clearing_id instruction_for_debtor_agent instruction_for_debtor_agent_code
+    instructions_for_creditor_agent regulatory_reportings credit_transfer_mandate_id
+    credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency creditor_contact_details
+iso.pain.008.001.02:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei initiating_party_lei
+  transaction: >-
+    agent_lei uetr
+iso.pain.008.001.08 iso.pain.008.001.12:
+  message: >-
+    initiation_source_name initiation_source_provider
+iso.pain.008.002.02 iso.pain.008.003.02 dk.sdd.02.gbic3:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id initiating_party_lei initiating_party_bic contact_details address
+  transaction: >-
+    agent_lei instruction_priority uetr structured_remittance_reference_type additional_remittance_information
+    charge_bearer currency debtor_contact_details debtor_address
+epc.sdd.02 cfonb.sdd.02 sps.sdd.02 gb.sdd.02 nl.sdd.02:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei initiating_party_lei
+  transaction: >-
+    agent_lei instruction_priority uetr charge_bearer currency
+epc.sdd.08 epc.sdd.12 cfonb.sdd.08 cfonb.sdd.12 dk.sdd.12.gbic5 sps.sdd.08 sps.sdd.12 gb.sdd.08 gb.sdd.12 at.sdd.12 nl.sdd.08 nl.sdd.12:
+  message: >-
+    initiation_source_name initiation_source_provider
+  transaction: >-
+    instruction_priority charge_bearer currency
+dk.sdd.08.gbic5:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id contact_details
+  transaction: >-
+    agent_lei instruction_priority uetr structured_remittance_reference_type additional_remittance_information
+    charge_bearer currency debtor_contact_details
+at.sdd.02:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id initiating_party_lei contact_details address
+  transaction: >-
+    agent_lei instruction_priority uetr structured_remittance_reference_type additional_remittance_information
+    charge_bearer currency debtor_contact_details debtor_address
+at.sdd.08:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    agent_lei clearing_id contact_details address
+  transaction: >-
+    agent_lei instruction_priority structured_remittance_reference_type additional_remittance_information
+    charge_bearer currency debtor_contact_details

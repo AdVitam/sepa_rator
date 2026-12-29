@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'yaml'
 
 module SerialisationContract
   # field => [value, marker expected in the XML]
@@ -78,6 +79,11 @@ module SerialisationContract
     credit_transfer_mandate_frequency: { credit_transfer_mandate_id: 'MANDATE' },
     credit_transfer_mandate_date_of_signature: { credit_transfer_mandate_id: 'MANDATE' }
   }.freeze
+
+  # "profile" => { "account" => ["field"] }
+  REFUSED = YAML.load_file('spec/examples/refused_fields.yml').each_with_object({}) do |(ids, targets), refused|
+    ids.split.each { |id| refused[id] = targets.transform_values(&:split) }
+  end.freeze
 end
 
 # For every profile, a field is either written to XSD-valid XML or rejected
@@ -108,10 +114,10 @@ RSpec.describe SEPA::ProfileRegistry do
           attributes = { **SerialisationContract::COMPANIONS.fetch(field, {}), field => value }
           outcomes = profiles(family).group_by { |profile| outcome(profile, target, attributes, marker) }
 
-          expect(outcomes[:lost].to_a.map(&:id)).to be_empty
-          next if family == :direct_debit && target == :message
+          refused = profiles(family).select { |profile| SerialisationContract::REFUSED.dig(profile.id, target.to_s)&.include?(field.to_s) }
 
-          expect(outcomes[:written]).not_to be_nil
+          expect(outcomes[:lost].to_a.map(&:id)).to be_empty
+          expect(outcomes[:rejected].to_a.map(&:id)).to match_array(refused.map(&:id))
         end
 
         next unless SerialisationContract::COMPANIONS.key?(field)

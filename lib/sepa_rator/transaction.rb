@@ -51,7 +51,6 @@ module SEPA
       self.currency ||= 'EUR'
     end
 
-    # The character set may leave nothing of the caller's reference.
     def reference = @reference || 'NOTPROVIDED'
 
     # Identifiers and addresses checked by the profile's {Rules}.

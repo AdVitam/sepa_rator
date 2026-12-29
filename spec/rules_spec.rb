@@ -4,6 +4,7 @@ require 'spec_helper'
 
 RSpec.describe SEPA::Rules do
   def transfer(profile, attributes) = credit_transfer_message(profile: profile).add_transaction(credit_transfer_transaction(attributes))
+  def write(profile, account) = build_ct(profile, account) { |sct| sct.add_transaction(credit_transfer_transaction) }.to_xml
   def collect(profile, attributes) = direct_debit_message(profile: profile).add_transaction(direct_debit_transaction(attributes))
 
   shared_examples 'a payment rule' do |action, accepted:, rejected:|
@@ -61,6 +62,27 @@ RSpec.describe SEPA::Rules do
     expect(sct.to_xml).to have_xml('//CdtTrfTxInf/Amt/InstdAmt', '1000000000.00')
   end
 
+  it 'runs on the message in to_xml, once the caller could set everything' do
+    rule = Class.new do
+      def validate(record, _profile)
+        raise SEPA::ValidationError, 'wrong prefix' if record.is_a?(SEPA::Message) && !record.message_identification.start_with?('ACME')
+      end
+    end
+    profile = SEPA::Profiles::EPC::SCT_09.with(id: 'test.prefix', validators: [rule.new])
+    sct = build_ct(profile) { |m| m.add_transaction(credit_transfer_transaction) }
+
+    expect { sct.to_xml }.to raise_error(SEPA::ValidationError, 'wrong prefix')
+    sct.message_identification = 'ACME-1'
+    expect { sct.to_xml }.not_to raise_error
+  end
+
+  it 'has schemes nobody can widen for every profile' do
+    schemes = [SEPA::Rules::Payment::SEPA_TRANSFER, SEPA::Rules::Payment::SEPA_COLLECTION, SEPA::Profiles::GB::CHAPS,
+               SEPA::Profiles::SPS::SEPA_PAYMENT, SEPA::Profiles::SPS::DOMESTIC_PAYMENT, SEPA::Profiles::SPS::DOMESTIC_INSTANT]
+
+    expect(schemes.flat_map { |scheme| [scheme, *scheme.values] }).to all(be_frozen)
+  end
+
   describe SEPA::Rules::References do
     let(:profile) { SEPA::Profiles::EPC::SCT_09 }
 
@@ -68,7 +90,7 @@ RSpec.describe SEPA::Rules do
       it "rejects #{value} in every reference" do
         expect { transfer(profile, reference: value) }.to raise_error(SEPA::ValidationError, /reference must not start or end/)
         expect { transfer(profile, instruction: value) }.to raise_error(SEPA::ValidationError, /instruction must not/)
-        expect { credit_transfer_message(profile: profile, initiating_party_identifier: value) }
+        expect { write(profile, initiating_party_identifier: value) }
           .to raise_error(SEPA::ValidationError, /account\.initiating_party_identifier must not/)
       end
 
@@ -81,7 +103,9 @@ RSpec.describe SEPA::Rules do
     end
 
     it 'checks the creditor identifier' do
-      expect { direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08, creditor_identifier: 'NL53ZZZ//091734220000') }
+      sdd = build_dd(SEPA::Profiles::EPC::SDD_08, creditor_identifier: 'NL53ZZZ//091734220000') { |m| m.add_transaction(direct_debit_transaction) }
+
+      expect { sdd.to_xml }
         .to raise_error(SEPA::ValidationError, /account\.creditor_identifier must not/)
     end
 
@@ -95,7 +119,7 @@ RSpec.describe SEPA::Rules do
     let(:without_town) { { country_code: 'FR', street_name: 'rue de Rivoli' } }
 
     it 'checks the account, the counterparty and the creditor override' do
-      expect { credit_transfer_message(profile: SEPA::Profiles::CFONB::SCT_09, address: SEPA::DebtorAddress.new(without_town)) }
+      expect { write(SEPA::Profiles::CFONB::SCT_09, address: SEPA::DebtorAddress.new(without_town)) }
         .to raise_error(SEPA::ValidationError, /account\.address must include town_name/)
       expect { transfer(SEPA::Profiles::CFONB::SCT_09, creditor_address: SEPA::CreditorAddress.new(without_town)) }
         .to raise_error(SEPA::ValidationError, /creditor_address must include town_name/)

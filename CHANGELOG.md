@@ -12,7 +12,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 - Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland
 - `clearing_id` (`ClrSysMmbId`) on accounts and credit transfers; without a BIC, SPS profiles read it from the debtor's CH or LI IBAN
-- SPS rules: QR-IBAN with a checked `QRR` reference, checked creditor references, SEPA and domestic payments, instant payments in CHF
+- SPS rules (guide 2026): QR-IBAN with a checked `QRR` reference, checked creditor references, SEPA and domestic payments, instant payments in CHF
 - Greek, Bulgarian and typographic characters are transliterated instead of lost
 - Hybrid addresses: town and country with up to two address lines
 - SEPA countries `AL`, `GG`, `GI`, `IM`, `JE`, `MD`, `ME`, `MK` and `RS`
@@ -24,18 +24,22 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 - **BREAKING**: Ruby 3.3 and Nokogiri 1.17 are the minimum versions; companion gems require `sepa_rator ~> 3.0`
 - **BREAKING**: `:latest` is `:v09` for credit transfers and `:v08` for direct debits; `:v13` and `:v12` must be asked for
+- **BREAKING**: `:de`, `:at` and `:ch` (credit transfers) without `version:` need their companion gem
 - **BREAKING**: `requested_date` defaults to today (credit transfer) or tomorrow (direct debit); 1999-01-01 is refused
 - **BREAKING**: unknown visible characters become `.` instead of being removed
 - **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles
 - **BREAKING**: structured and hybrid addresses require a town
 - **BREAKING**: `message_identification` refuses `|`, `creation_date_time` requires a full ISO 8601 date and time
 - **BREAKING**: values that were ignored are refused: `initiation_source_provider` without a name, a reference type or issuer without reference, unknown keys in nested hashes, account fields of `original_creditor_account`
-- **BREAKING**: transactions are frozen by `add_transaction`
+- **BREAKING**: transactions are frozen by `add_transaction`, `transactions` and `grouped_transactions` are frozen collections
+- **BREAKING**: a text the character set empties is refused
 - **BREAKING**: a field missing from the schema raises `SEPA::SchemaValidationError` in `to_xml`, no longer `SEPA::ValidationError`
 - **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written in `OrgnlDbtrAcct` (current EPC rulebook), except in `iso.pain.008.002.02` and `iso.pain.008.003.02`
 - **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
-- **BREAKING**: SPS profiles refuse a `bic` combined with a `clearing_id`, and a QR-IBAN without `QRR` reference
-- **BREAKING**: profile validators receive the message, then each transaction; `Profile#with` replaces `validators` and stages instead of merging them
+- **BREAKING**: `same_mandate_new_debtor_agent` refuses anything but `true`, `false` and `nil`
+- **BREAKING**: SPS profiles refuse a `bic` combined with a `clearing_id`, a QR-IBAN without `QRR` reference or as the debtor account, `QRR` in a SEPA payment and any reference type other than `QRR` and `SCOR`
+- **BREAKING**: the account is checked against the profile in `to_xml`, no longer in `new`
+- **BREAKING**: profile validators receive each transaction in `add_transaction`, then the message in `to_xml`; `Profile#with` replaces `validators` and stages instead of merging them
 - **BREAKING**: an explicit nil or blank `service_level` is kept in EUR instead of becoming `SEPA`; SEPA profiles refuse it
 - Blank texts count as `nil`
 - The 999,999,999.99 limit applies to SEPA payments only
@@ -57,7 +61,9 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - SPS credit transfers without a debtor BIC are valid
 - Umlauts in decomposed Unicode are kept where the profile allows them
 - Binary strings are read as UTF-8, invalid bytes become `.` instead of being removed
-- A `Hash` given in place of an address, contact or account raises `SEPA::ValidationError` instead of `NoMethodError`
+- A `Hash` or an object of the wrong class given as an address, contact or account raises `SEPA::ValidationError` instead of `NoMethodError`
+- Payments in different currencies no longer share a payment block
+- `batch_id` finds a reference the character set changed
 - Identical `creditor_account` objects share one payment block
 - Values dropped without an error are now written or refused, `original_creditor_account` included
 - `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation

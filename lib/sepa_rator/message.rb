@@ -13,13 +13,13 @@ module SEPA
     MESSAGE_ID_REGEX = %r{\A[A-Za-z0-9+?/\-:().,' ]{1,35}\z}
     DATE_TIME_REGEX = /\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?\z/
 
-    attr_reader :account, :grouped_transactions, :profile, :initiation_source_name, :initiation_source_provider
+    attr_reader :account, :profile, :initiation_source_name, :initiation_source_provider
 
     validates_presence_of :transactions
     validates_length_of :initiation_source_name, within: 1..140, allow_nil: true
     validates_length_of :initiation_source_provider, within: 1..35, allow_nil: true
     validates_presence_of :initiation_source_name, if: :initiation_source_provider
-    validates :account, nested_model: true
+    validates :account, nested_model: Account
 
     class_attribute :account_class, :transaction_class, instance_writer: false
 
@@ -39,18 +39,17 @@ module SEPA
     #   registered for the resolved country
     def initialize(country: nil, version: :latest, profile: nil, **account_options)
       @profile = resolve_profile(country: country, version: version, profile: profile)
-      @grouped_transactions = {}
+      @groups = {}
       @group_numbers = {}
       @account = admit(account_class.new(account_options))
-      run_validators(self)
     end
 
     def initiation_source_name=(value)
-      @initiation_source_name = charset.text(value).presence
+      @initiation_source_name = charset.text(Converter.text(value))
     end
 
     def initiation_source_provider=(value)
-      @initiation_source_provider = charset.text(value).presence
+      @initiation_source_provider = charset.text(Converter.text(value))
     end
 
     # Add a transaction to the message, validated against its own rules and the
@@ -66,13 +65,18 @@ module SEPA
 
       group = transaction_group(transaction)
       @group_numbers[group] ||= @group_numbers.size + 1
-      (@grouped_transactions[group] ||= []) << transaction.freeze
-      @transactions = nil
+      (@groups[group] ||= []) << transaction.freeze
+      @grouped_transactions = @transactions = nil
     end
 
-    # @return [Array<Transaction>] all transactions across all groups
+    # @return [Hash{Data => Array<Transaction>}] frozen; `add_transaction` is the only way in
+    def grouped_transactions
+      @grouped_transactions ||= @groups.transform_values { |transactions| transactions.dup.freeze }.freeze
+    end
+
+    # @return [Array<Transaction>] frozen list of the transactions across all groups
     def transactions
-      @transactions ||= grouped_transactions.values.flatten(1)
+      @transactions ||= @groups.values.flatten(1).freeze
     end
 
     # Generate the SEPA XML document using the profile provided at construction.
@@ -140,14 +144,13 @@ module SEPA
 
     # Find the PmtInf ID for the batch containing a transaction with the given reference.
     def batch_id(transaction_reference)
-      grouped_transactions.each do |group, transactions|
-        return payment_information_identification(group) if transactions.any? { |t| t.reference == transaction_reference }
-      end
-      nil
+      reference = charset.identifier(transaction_reference)
+      group, = @groups.find { |_group, transactions| transactions.any? { |transaction| transaction.reference == reference } }
+      payment_information_identification(group) if group
     end
 
     def batches
-      grouped_transactions.keys.map { |group| payment_information_identification(group) }
+      @groups.keys.map { |group| payment_information_identification(group) }
     end
 
     # Unique and consecutive identifier for a <PmtInf> block, derived from

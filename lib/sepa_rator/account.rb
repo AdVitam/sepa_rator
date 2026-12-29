@@ -18,7 +18,8 @@ module SEPA
     validates_with BICValidator, message: 'is invalid'
     validates_with IBANValidator
     validates_with LEIValidator, field_name: :agent_lei, message: 'is invalid'
-    validates :address, :contact_details, nested_model: true, allow_nil: true
+    validates :address, nested_model: Address, allow_nil: true
+    validates :contact_details, nested_model: ContactDetails, allow_nil: true
 
     # @param _builder [Nokogiri::XML::Builder]
     # @param _profile [SEPA::Profile]

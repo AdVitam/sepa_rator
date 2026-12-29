@@ -34,7 +34,7 @@ last word in `to_xml`.
 | `message_identification=` | Max 35 characters among `A-Za-z0-9+?/-:().,'` and space. Default: a random `MSG/…` |
 | `creation_date_time=` | `Time`, `DateTime` or ISO 8601 string. Default: now |
 | `initiation_source_name=`, `initiation_source_provider=` | Software that wrote the file, `:v13` credit transfers only. Max 140 and 35 characters; the provider needs a name |
-| `transactions`, `amount_total` | What was added so far |
+| `transactions`, `amount_total` | What was added so far. The list is frozen: use `add_transaction` |
 | `batches`, `batch_id(reference)` | `PmtInfId` of all the payment blocks, or of the one holding a transaction |
 
 ```ruby
@@ -197,7 +197,7 @@ The others are replaced (EPC217-08):
 References and identifiers (`reference`, `instruction`, `credit_transfer_mandate_id`, …) are always limited to the EPC
 set, except in ISO profiles.
 
-Lengths are checked after the conversion. To cut a text yourself, convert it first:
+A text left empty by the conversion is refused. Lengths are checked after it. To cut a text yourself, convert it first:
 
 ```ruby
 sct.profile.features.charset.text('Müller & Söhne')[0, 70] # => "Muller + Sohne"
@@ -223,13 +223,14 @@ sct.add_transaction(name: 'Jane Doe', iban: 'DE21500500009876543210', amount: 50
 | `currency` | `EUR` | `CHF` or `EUR` |
 | `amount` | Up to 999,999,999.99 | Up to 9,999,999,999.99 |
 | `charge_bearer` | `SLEV` or `SHAR` | Any |
-| `local_instrument` | `INST` or `ITP` | `INST` or `ITP`, in `CHF` only |
+| `local_instrument` | `INST` or `ITP` | `INST` or `ITP`, in `CHF` to a CH or LI IBAN only |
 
 - **Banks**: your own bank needs no BIC, its clearing number (IID) is read from your CH or LI IBAN. `clearing_id`
   sets an IID explicitly instead of a `bic`, on the account or for the creditor of a domestic payment.
 - **QR-bill**: a QR-IBAN (IID 30000 to 31999) goes with a `QRR` reference of 27 digits, in a domestic payment only.
-  It cannot be your own account. Any other IBAN goes with an ISO 11649 creditor reference (`SCOR`, the default type,
-  `RF…`), an `IPI` reference in a domestic payment, or no structured reference.
+  It cannot be your own account. For a QR-bill in EUR, pass `service_level: nil`.
+- **Creditor reference**: `SCOR`, the default and only other type. It must be an ISO 11649 reference (`RF…`) in a
+  domestic payment to a CH or LI IBAN, or when `structured_remittance_issuer` is `ISO`.
 - **Addresses**: structured or hybrid. Not every Swiss bank offers the hybrid form: ask yours first.
 
 ```ruby
@@ -381,8 +382,9 @@ These errors inherit from `SEPA::Error`. A misuse of the API (unknown profile, m
 
 | Error | Raised by | When |
 |---|---|---|
-| `SEPA::ValidationError` | `new`, `add_transaction`, `to_xml` | A value is invalid or breaks a rule of the profile |
+| `SEPA::ValidationError` | `add_transaction`, `to_xml` | A value is invalid or breaks a rule of the profile |
 | `SEPA::SchemaValidationError` | `to_xml` | The XSD refuses the file |
+| `SEPA::Error` | `to_xml` | The XSD is missing: the message names the [companion gem](README.md#installation) to add |
 | `SEPA::UnknownCountryError`, `SEPA::UnsupportedVersionError` | `new` | Wrong `country:` or `version:` |
 
 A broken rule names the profile, the field and the values it expects:
@@ -395,8 +397,8 @@ rescue SEPA::ValidationError => e
 end
 ```
 
-A schema error names the transactions at fault. Its `message` hides long values, `validation_errors` does not: it can
-hold personal data, do not log it.
+A schema error names the transactions at fault. Its `message` hides values of 20 characters or more, `validation_errors`
+hides nothing. Both can hold personal data, such as a short name: think twice before you log them.
 
 ```ruby
 sct.add_transaction(
@@ -414,8 +416,8 @@ end
 
 `SEPA::Profile#with` derives a profile from another one. `features:` is merged, any other field is replaced.
 
-A validator is any object that answers `validate(record, profile)` and raises `SEPA::ValidationError`. It is called with
-the message, then with each transaction. `SEPA::Rules` holds the ones of the gem: `Payment`, `PostalAddress`,
+A validator is any object that answers `validate(record, profile)` and raises `SEPA::ValidationError`. It is called by
+`add_transaction` with the transaction, then by `to_xml` with the message. `SEPA::Rules` holds the ones of the gem: `Payment`, `PostalAddress`,
 `References`, `SingleInitiatingParty`, `Swiss`, and the EPC sets `SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`,
 `SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
 
@@ -471,9 +473,11 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 |---|---|
 | Ruby 3.3 and Nokogiri 1.17 are required | Upgrade them |
 | `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12` | To stay on the newer schemas, pass `version: :v13` or `:v12` |
+| `:de`, `:at` and `:ch` (credit transfers) without `version:` are now checked against a national XSD | Add the [companion gem](README.md#installation) |
 | `requested_date` defaults to today or tomorrow instead of 1999-01-01, now refused | Drop 1999-01-01, pass a real date or none |
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
-| A transaction is frozen once added | Set everything in `add_transaction` |
+| A transaction is frozen once added, and so are `transactions` and `grouped_transactions` | Set everything in `add_transaction` |
+| The account is checked against the profile in `to_xml`, no longer in `new` | Rescue `SEPA::ValidationError` there |
 | A field the schema lacks fails in `to_xml`, not in `add_transaction` | Rescue `SEPA::SchemaValidationError` too, or `SEPA::Error` |
 | A nil or blank `service_level` in EUR is kept, no longer replaced by `SEPA` | Omit it, or pass `SEPA` |
 | `original_creditor_account` with an IBAN, a BIC or a LEI, which were ignored, is refused | Keep the former name and identifier |
@@ -481,13 +485,16 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | Structured and hybrid addresses need a town | Set `town_name` |
 | `\|` is refused in `message_identification`, `creation_date_time` must be a full ISO 8601 date and time | Pass a `Time` |
 | `initiation_source_provider` alone is refused | Set `initiation_source_name` too |
+| `same_mandate_new_debtor_agent` only takes `true`, `false` or `nil` | Convert `'1'` or `'true'` yourself |
 | Unknown characters become `.` instead of being removed | Clean them up before, if you mind |
 | `SMNDA` is written in `OrgnlDbtrAcct` and cannot be combined with `original_debtor_account` | Set only one of them |
 | Custom profiles: `capabilities`, `supports?`, `extras` and `aliases:` are gone | Remove them, the XSD does this work |
 | Custom profiles: `accept_transaction`, `min_amount`, `requires_bic` and the address flags are gone | Add a validator, see [Custom profiles](#custom-profiles) |
 | `Profile#with` replaces `validators:` and the stages instead of merging them | Pass the full array: `[*profile.validators, mine]` |
-| Custom validators receive the message first, then each transaction | Start with `return unless record.is_a?(SEPA::Transaction)` |
+| Custom validators also receive the message, in `to_xml` | Start with `return unless record.is_a?(SEPA::Transaction)` |
 | Custom profiles: the builders duplicated in `Builders::CreditTransfer` and `Builders::DirectDebit` are gone | Use `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction` |
 | A reference type or issuer without `structured_remittance_information`, and unknown keys in nested hashes, are refused | Remove them, they were ignored |
-| `:ch`: a QR-IBAN without a `QRR` reference, and an invalid `SCOR` reference in a domestic payment, are refused | Fix the reference, see [Switzerland](#switzerland) |
+| `:ch`: a QR-IBAN without a `QRR` reference, an invalid `SCOR` reference in a domestic payment and any other reference type are refused | Fix the reference, see [Switzerland](#switzerland) |
+| `:ch`: a `QRR` reference is refused in a SEPA payment, the default in EUR | Pass `service_level: nil` for a QR-bill in EUR |
+| `:ch`: a QR-IBAN is refused as your own account | Use the ordinary IBAN of the account |
 | `SEPA::BICValidator::V03_REGEX` and `V09_REGEX` are gone | Use `REGEX` |

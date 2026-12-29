@@ -19,6 +19,7 @@ module SEPA
           reject!(profile, 'account.iban must not be a QR-IBAN') if qr_iban?(record.account.iban)
         when CreditTransferTransaction
           validate_agent(record, profile)
+          reject!(profile, "local_instrument #{record.local_instrument.inspect} in CHF requires a CH or LI iban") if instant_abroad?(record)
           validate_reference(record, profile)
         end
       end
@@ -37,22 +38,21 @@ module SEPA
         case type
         when 'SCOR' then validate_creditor_reference(record, profile)
         when 'QRR' then validate_qr_reference(record, profile)
-        when 'IPI' then reject_in_sepa(record, profile, 'an IPI')
-        else reject!(profile, "structured_remittance_reference_type #{type.inspect} is not allowed, expected \"SCOR\", \"QRR\" or \"IPI\"")
+        else reject!(profile, "structured_remittance_reference_type #{type.inspect} is not allowed, expected \"SCOR\" or \"QRR\"")
         end
       end
 
       def validate_qr_reference(record, profile)
         reject!(profile, 'a QRR reference requires a QR-IBAN (IID 30000 to 31999)') unless qr_iban?(record.iban)
-        reject_in_sepa(record, profile, 'a QRR')
+        reject!(profile, 'a QRR reference is not allowed in a SEPA payment: set service_level to nil') if record.service_level == 'SEPA'
         return if valid_qr_reference?(record.structured_remittance_information)
 
         reject!(profile, 'structured_remittance_information is not a valid QR reference (27 digits, modulo 10 check digit)')
       end
 
-      # A SEPA payment may carry another reference, unless its issuer claims `ISO`.
+      # Outside domestic payments, only the issuer `ISO` commits to an ISO 11649 reference.
       def validate_creditor_reference(record, profile)
-        return if record.service_level == 'SEPA' && record.structured_remittance_issuer != 'ISO'
+        return unless domestic?(record) || record.structured_remittance_issuer == 'ISO'
 
         reference = record.structured_remittance_information
         return if reference.match?(CREDITOR_REFERENCE) && SEPA.mod97_valid?(reference[4..] + reference[0, 4])
@@ -60,9 +60,8 @@ module SEPA
         reject!(profile, 'structured_remittance_information is not a valid creditor reference (ISO 11649, RF and 2 check digits)')
       end
 
-      def reject_in_sepa(record, profile, type)
-        reject!(profile, "#{type} reference is not allowed in a SEPA payment: set service_level to nil") if record.service_level == 'SEPA'
-      end
+      def domestic?(record) = record.service_level != 'SEPA' && !self.class.iid(record.iban).nil?
+      def instant_abroad?(record) = record.local_instrument && record.service_level != 'SEPA' && !domestic?(record)
 
       def qr_iban?(iban) = self.class.qr_iban?(iban)
 

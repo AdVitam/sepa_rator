@@ -38,6 +38,15 @@ RSpec.describe SEPA::SchemaValidation do
       end
     end
 
+    it 'names the direct debit at fault' do
+      sdd = build_dd(SEPA::Profiles::ISO::SDD_02) do |message|
+        message.add_transaction(direct_debit_transaction(reference: 'GOOD'))
+        message.add_transaction(direct_debit_transaction(reference: 'BAD', agent_lei: SEPA::TestData::LEI))
+      end
+
+      expect { sdd.to_xml }.to raise_error(SEPA::SchemaValidationError, /transaction BAD: /) { |error| expect(error.transaction_references).to eq(['BAD']) }
+    end
+
     it 'redacts a long value of a built-in type, reported right after its element' do
       sct = credit_transfer_message(profile: SEPA::Profiles::ISO::SCT_09)
       sct.add_transaction(credit_transfer_transaction)

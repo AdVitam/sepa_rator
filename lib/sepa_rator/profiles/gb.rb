@@ -9,7 +9,7 @@ module SEPA
         service_level: [nil, 'URGP'],
         local_instrument: [nil],
         clearing_id: [nil]
-      }.freeze
+      }.each_value(&:freeze).freeze
 
       SCT = {
         features: { charset: Charset::EPC },

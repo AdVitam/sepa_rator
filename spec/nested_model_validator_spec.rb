@@ -19,7 +19,7 @@ NestedParent = Class.new do
 
   attr_accessor :child
 
-  validates :child, nested_model: true, allow_nil: true
+  validates :child, nested_model: NestedChild, allow_nil: true
 
   def self.name
     'NestedParent'
@@ -45,6 +45,15 @@ RSpec.describe NestedModelValidator do
 
       expect(parent).not_to be_valid
       expect(parent.errors[:child]).not_to be_empty
+    end
+  end
+
+  context 'when child is of another class' do
+    it 'names the expected class' do
+      parent = NestedParent.new(child: NestedParent.new)
+
+      expect(parent).not_to be_valid
+      expect(parent.errors[:child]).to eq(['must be a NestedChild, not NestedParent'])
     end
   end
 end

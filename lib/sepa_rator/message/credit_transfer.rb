@@ -3,6 +3,7 @@
 module SEPA
   CreditTransferGroup = Data.define(
     :requested_date,
+    :currency,
     :batch_booking,
     :service_level,
     :local_instrument,
@@ -24,6 +25,7 @@ module SEPA
     def transaction_group(transaction)
       CreditTransferGroup.new(
         requested_date: transaction.requested_date,
+        currency: transaction.currency,
         batch_booking: transaction.batch_booking,
         service_level: transaction.service_level,
         local_instrument: transaction.local_instrument,

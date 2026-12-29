@@ -3,6 +3,7 @@
 module SEPA
   DirectDebitGroup = Data.define(
     :requested_date,
+    :currency,
     :local_instrument,
     :sequence_type,
     :batch_booking,
@@ -27,6 +28,7 @@ module SEPA
     def transaction_group(transaction)
       DirectDebitGroup.new(
         requested_date: transaction.requested_date,
+        currency: transaction.currency,
         local_instrument: transaction.local_instrument,
         sequence_type: transaction.sequence_type,
         batch_booking: transaction.batch_booking,
