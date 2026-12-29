@@ -12,6 +12,12 @@ module SEPA
     }.freeze
     ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
 
+    # `converted_attributes` holds the kind of each attribute, inherited ones included.
+    def self.extended(model)
+      super
+      model.class_attribute :converted_attributes, instance_accessor: false, default: {}.freeze
+    end
+
     # A blank `text`, `verbatim` or `nested` value becomes nil. A blank code, identifier or
     # date stays, for the validation to refuse: dropping it could change the payment.
     def convert(*attributes, **options)
@@ -20,18 +26,13 @@ module SEPA
 
       attr_reader(*attributes)
 
+      self.converted_attributes = converted_attributes.merge(attributes.to_h { |attribute| [attribute, kind] }).freeze
       attributes.each do |attribute|
-        charset_attributes[attribute] = kind if CHARSET_KINDS.include?(kind)
         define_method(:"#{attribute}=") do |value|
           Converter.refuse_collection(attribute, value) unless kind == :nested
           instance_variable_set(:"@#{attribute}", Converter.public_send(kind, value))
         end
       end
-    end
-
-    # @return [Hash{Symbol => Symbol}] kind of each attribute the profile's character set applies to
-    def charset_attributes
-      @charset_attributes ||= superclass.respond_to?(:charset_attributes) ? superclass.charset_attributes.dup : {}
     end
 
     class << self

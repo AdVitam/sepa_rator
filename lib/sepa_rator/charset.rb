@@ -82,7 +82,7 @@ module SEPA
 
       text = value.to_s
       text = String.new(text, encoding: Encoding::UTF_8) if text.encoding == Encoding::BINARY
-      text = text.encode('UTF-8', invalid: :replace, undef: :replace, replace: '.').scrub('.')
+      text = text.encode('UTF-8', invalid: :replace, undef: :replace, replace: '.').scrub('.') unless text.encoding == Encoding::UTF_8 && text.valid_encoding?
       text = text.gsub(CONTROL_SPACES, ' ').gsub(CONTROLS, '') if text.match?(CONTROLS)
       text.strip
     end

@@ -49,11 +49,11 @@ RSpec.describe SEPA::Converter do
       end
     end
 
-    it 'lists the attributes the character set applies to, inherited ones included' do
+    it 'lists the kind of each attribute, inherited ones included' do
       child = Class.new(model) { convert :note, to: :text }
 
-      expect(child.charset_attributes).to eq(label: :text, ref: :identifier, entries: :nested, note: :text)
-      expect(model.charset_attributes).not_to include(:note)
+      expect(child.converted_attributes).to eq(label: :text, ref: :identifier, country: :code, email: :verbatim, amount: :decimal, day: :date, entries: :nested, note: :text)
+      expect(model.converted_attributes).not_to include(:note)
     end
 
     it 'raises for an unknown converter' do

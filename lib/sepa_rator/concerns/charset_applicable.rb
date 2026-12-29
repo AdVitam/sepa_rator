@@ -2,16 +2,13 @@
 
 module SEPA
   module CharsetApplicable
-    FREEZABLE = [String, Array, Hash, CharsetApplicable].freeze
-    private_constant :FREEZABLE
-
     def self.included(model)
       super
       model.validate :validate_text_survives_charset
     end
 
     def apply_charset(charset)
-      self.class.charset_attributes.each do |attribute, kind|
+      each_charset_attribute do |attribute, kind|
         name = :"@#{attribute}"
         value = instance_variable_get(name)
         next if value.nil?
@@ -29,11 +26,18 @@ module SEPA
       self
     end
 
+    # Two models with the same signature serialise identically.
+    def signature
+      nested_signatures = {}
+      each_nested_model { |name, nested| nested_signatures[name] = nested.signature }
+      [self.class.converted_attributes.keys.map { |attribute| public_send(attribute) }, nested_signatures]
+    end
+
     # Leaves out the validation state of ActiveModel, which a copy shares with its original.
     def freeze
       instance_variables.each do |name|
         value = instance_variable_get(name)
-        value.freeze if FREEZABLE.any? { |type| value.is_a?(type) }
+        value.freeze if value.is_a?(String) || value.is_a?(CharsetApplicable)
       end
       super
     end
@@ -41,8 +45,14 @@ module SEPA
     private
 
     def validate_text_survives_charset
-      self.class.charset_attributes.each_key do |attribute|
+      each_charset_attribute do |attribute, _kind|
         errors.add(attribute, 'is empty or has no character the profile accepts') if emptied?(public_send(attribute))
+      end
+    end
+
+    def each_charset_attribute
+      self.class.converted_attributes.each do |attribute, kind|
+        yield attribute, kind if Converter::CHARSET_KINDS.include?(kind)
       end
     end
 

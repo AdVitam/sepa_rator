@@ -6,7 +6,7 @@ module SEPA
     LOCAL_INSTRUMENTS = %w[CORE COR1 B2B].freeze
     # What `OrgnlCdtrSchmeId` has room for, and what it does not.
     ORIGINAL_CREDITOR_FIELDS = %i[name address creditor_identifier contact_details].freeze
-    UNUSED_ORIGINAL_FIELDS = %i[iban bic agent_lei clearing_id initiating_party_bic initiating_party_lei].freeze
+    UNUSED_ORIGINAL_FIELDS = (CreditorAccount.converted_attributes.keys - ORIGINAL_CREDITOR_FIELDS).freeze
     private_constant :ORIGINAL_CREDITOR_FIELDS, :UNUSED_ORIGINAL_FIELDS
 
     attr_accessor :creditor_account, :debtor_address, :debtor_contact_details,
@@ -24,9 +24,9 @@ module SEPA
     validates_inclusion_of :local_instrument, in: LOCAL_INSTRUMENTS
     validates_inclusion_of :sequence_type, in: SEQUENCE_TYPES
     validates_inclusion_of :same_mandate_new_debtor_agent, in: [true, false], allow_nil: true
-    validates :debtor_address, nested_model: Address, allow_nil: true
-    validates :debtor_contact_details, nested_model: ContactDetails, allow_nil: true
-    validates :creditor_account, nested_model: CreditorAccount, allow_nil: true
+    validates :debtor_address, nested_model: Address
+    validates :debtor_contact_details, nested_model: ContactDetails
+    validates :creditor_account, nested_model: CreditorAccount
 
     validates_each :mandate_date_of_signature, allow_nil: true do |record, attribute, date|
       if !date.is_a?(Date)

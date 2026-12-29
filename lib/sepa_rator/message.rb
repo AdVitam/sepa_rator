@@ -66,12 +66,12 @@ module SEPA
       group = transaction_group(transaction)
       @group_numbers[group] ||= @group_numbers.size + 1
       (@groups[group] ||= []) << transaction.freeze
-      @grouped_transactions = @transactions = nil
+      @transactions = nil
     end
 
     # @return [Hash{Data => Array<Transaction>}] frozen; `add_transaction` is the only way in
     def grouped_transactions
-      @grouped_transactions ||= @groups.transform_values { |transactions| transactions.dup.freeze }.freeze
+      @groups.transform_values { |transactions| transactions.dup.freeze }.freeze
     end
 
     # @return [Array<Transaction>] frozen list of the transactions across all groups

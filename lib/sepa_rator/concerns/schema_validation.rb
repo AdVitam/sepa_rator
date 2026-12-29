@@ -48,7 +48,7 @@ module SEPA
     def transaction_reference(document, error)
       node = error.path && document.at_xpath(error.path)
       transaction = node&.at_xpath("ancestor-or-self::*[local-name()='CdtTrfTxInf' or local-name()='DrctDbtTxInf']")
-      transaction&.at_xpath("*[local-name()='PmtId']/*[local-name()='EndToEndId']")&.text
+      transaction&.at_css('PmtId > EndToEndId')&.text
     end
 
     # Values can carry personal data (IBAN, names); element names cannot, and

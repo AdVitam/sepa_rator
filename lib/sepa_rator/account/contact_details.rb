@@ -27,8 +27,6 @@ module SEPA
     validates_length_of :url_address, :email_address, maximum: 2048
     validate :validate_other_contacts
 
-    def signature = [*XmlBuilder::CONTACT_DETAILS_FIELDS.map { |_tag, field| public_send(field) }, other_contacts, preferred_method]
-
     private
 
     def validate_other_contacts

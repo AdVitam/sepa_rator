@@ -20,7 +20,5 @@ module SEPA
     validates_length_of :street_name, :building_name, :town_name, :town_location_name, :district_name, :care_of, maximum: 140
 
     def structured? = STRUCTURED_FIELDS.any? { |field| public_send(field) }
-
-    def signature = FIELDS.map { |field| public_send(field) }
   end
 end
