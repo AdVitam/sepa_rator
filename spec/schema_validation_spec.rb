@@ -38,6 +38,14 @@ RSpec.describe SEPA::SchemaValidation do
       end
     end
 
+    it 'redacts a long value of a built-in type, reported right after its element' do
+      sct = credit_transfer_message(profile: SEPA::Profiles::ISO::SCT_09)
+      sct.add_transaction(credit_transfer_transaction)
+      sct.creation_date_time = '2026-13-45T99:99:99.123456789+01:00'
+
+      expect { sct.to_xml }.to raise_error(SEPA::SchemaValidationError, /Element 'CreDtTm': '\[REDACTED\]' is not a valid value/)
+    end
+
     it 'keeps short values' do
       expect(error_for('BICFI', 'invalid').message).to include("The value 'invalid' is not accepted")
     end

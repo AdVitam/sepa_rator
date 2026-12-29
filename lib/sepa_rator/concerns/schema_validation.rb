@@ -56,7 +56,7 @@ module SEPA
     # `.*` is greedy because the value itself can hold an apostrophe.
     def sanitize_schema_error(message)
       message.gsub(/\{http[^}]*\}|\{urn[^}]*\}/, '')
-             .sub(/(The value |\AElement '[^']*': )'(.*)'(?= (?:has|is) )/m) { "#{::Regexp.last_match(1)}'#{redact(::Regexp.last_match(2))}'" }
+             .sub(/(The value |Element '[^']*': )'(.*)'(?= (?:has|is) )/m) { "#{::Regexp.last_match(1)}'#{redact(::Regexp.last_match(2))}'" }
     end
 
     def redact(value) = value.length < 20 ? value : '[REDACTED]'

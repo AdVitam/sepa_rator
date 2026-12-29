@@ -486,4 +486,8 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | Custom profiles: `capabilities`, `supports?`, `extras` and `aliases:` are gone | Remove them, the XSD does this work |
 | Custom profiles: `accept_transaction`, `min_amount`, `requires_bic` and the address flags are gone | Add a validator, see [Custom profiles](#custom-profiles) |
 | `Profile#with` replaces `validators:` and the stages instead of merging them | Pass the full array: `[*profile.validators, mine]` |
+| Custom validators receive the message first, then each transaction | Start with `return unless record.is_a?(SEPA::Transaction)` |
+| Custom profiles: the builders duplicated in `Builders::CreditTransfer` and `Builders::DirectDebit` are gone | Use `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction` |
+| A reference type or issuer without `structured_remittance_information`, and unknown keys in nested hashes, are refused | Remove them, they were ignored |
+| `:ch`: a QR-IBAN without a `QRR` reference, and an invalid `SCOR` reference in a domestic payment, are refused | Fix the reference, see [Switzerland](#switzerland) |
 | `SEPA::BICValidator::V03_REGEX` and `V09_REGEX` are gone | Use `REGEX` |
