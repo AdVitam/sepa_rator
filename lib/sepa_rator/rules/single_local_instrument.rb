@@ -2,7 +2,7 @@
 
 module SEPA
   module Rules
-    # The DK guide forbids mixing instant and ordinary transfers: each has its own EBICS order type.
+    # The DK and AEB guides ask for instant and ordinary transfers in separate files.
     class SingleLocalInstrument < Base
       def validate(record, profile)
         return unless record.is_a?(Message)

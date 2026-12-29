@@ -199,7 +199,7 @@ RSpec.describe SEPA::ProfileRegistry, '.all' do
       'iso.pain.001.002' => SEPA::Charset::EPC, 'iso.pain.001.003' => SEPA::Charset::EPC,
       'iso.pain.008.002' => SEPA::Charset::EPC, 'iso.pain.008.003' => SEPA::Charset::EPC,
       'iso.' => SEPA::Charset::ISO, 'epc.' => SEPA::Charset::EPC, 'cfonb.' => SEPA::Charset::EPC,
-      'nl.' => SEPA::Charset::EPC, 'gb.' => SEPA::Charset::EPC, 'dk.' => SEPA::Charset::DK,
+      'es.' => SEPA::Charset::EPC, 'gb.' => SEPA::Charset::EPC, 'dk.' => SEPA::Charset::DK,
       'at.' => SEPA::Charset::AT, 'sps.sct.' => SEPA::Charset::SPS, 'sps.sdd.' => SEPA::Charset::EPC
     }
   end

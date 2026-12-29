@@ -34,9 +34,11 @@ RSpec.describe SEPA::Builders do
   end
 
   describe 'charge bearer' do
-    it 'defaults to SLEV with a service level only' do
+    it 'defaults to SLEV in a SEPA payment only' do
       expect(ct_xml(SEPA::Profiles::ISO::SCT_09)).to have_xml('//PmtInf/ChrgBr', 'SLEV')
-      expect(ct_xml(SEPA::Profiles::ISO::SCT_09, service_level: nil)).not_to have_xml('//ChrgBr')
+      [nil, 'URGP'].each do |service_level|
+        expect(ct_xml(SEPA::Profiles::ISO::SCT_09, service_level: service_level)).not_to have_xml('//ChrgBr')
+      end
     end
   end
 

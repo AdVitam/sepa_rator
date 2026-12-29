@@ -104,10 +104,11 @@ SEPA::CreditTransfer.new(country: :fr, name: 'Acme SAS', iban: 'FR76300060000112
 | `:de` 🇩🇪 | `SEPA::Profiles::DK` | Deutsche Kreditwirtschaft (GBIC) |
 | `:at` 🇦🇹 | `SEPA::Profiles::AT` | PSA |
 | `:ch` 🇨🇭 | `SEPA::Profiles::SPS` | Swiss Payment Standards, CHF and EUR |
-| `:gb` 🇬🇧 | `SEPA::Profiles::GB` | SEPA in EUR, CHAPS in GBP |
-| `:nl` 🇳🇱 | `SEPA::Profiles::NL` | Betaalvereniging Nederland |
+| `:es` 🇪🇸 | `SEPA::Profiles::ES` | AEB |
+| `:gb` 🇬🇧 | `SEPA::Profiles::GB` | SEPA in EUR, domestic payments in GBP |
 
-A country outside the SEPA area raises `SEPA::UnknownCountryError`.
+A country outside the SEPA area raises `SEPA::UnknownCountryError`. What some countries ask for beyond their profile is in
+[Notes by country](DOCUMENTATION.md#notes-by-country).
 
 ### By version
 
