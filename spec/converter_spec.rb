@@ -29,6 +29,10 @@ RSpec.describe SEPA::Converter do
       expect(instance.country).to eq('fr')
     end
 
+    it 'replaces the invalid bytes of a text the character set leaves alone' do
+      expect(model.new.tap { |instance| instance.email = "andr\xE9@example.com" }.email).to eq('andr.@example.com')
+    end
+
     it 'turns a blank text into nil, and keeps a blank code, identifier or date' do
       expected = { label: nil, email: nil, amount: nil, entries: nil, ref: '', country: '', day: '' }
 
@@ -42,11 +46,20 @@ RSpec.describe SEPA::Converter do
       end
     end
 
-    it 'refuses a collection or an object without a text of its own' do
-      values = [%w[a b], { a: 1 }, Set['a'], 1..3, Struct.new(:a).new(1), Object.new, Data.define(:a).new(a: 1)]
+    it 'never rewrites a code: refused by the validation, except for the spaces around it' do
+      ["MND\n001", "MND\x001", "MND\xE9", "MND\xE9".b, "MND\uFFFD"].each do |value|
+        expect(model.new.tap { |instance| instance.country = value }.country).to eq(''), value.inspect
+      end
+      [" MND-1\n", 'MND-1'.b, 'MND-1'.encode('UTF-16LE')].each do |value|
+        expect(model.new.tap { |instance| instance.country = value }.country).to eq('MND-1'), value.inspect
+      end
+    end
+
+    it 'refuses a boolean, a collection or an object without a text of its own' do
+      values = [true, false, %w[a b], { a: 1 }, Set['a'], 1..3, Struct.new(:a).new(1), Object.new, Data.define(:a).new(a: 1)]
       %i[label ref country email amount day].product(values).each do |attribute, value|
         expect { model.new.public_send(:"#{attribute}=", value) }
-          .to raise_error(SEPA::ValidationError, "#{attribute} must be a single value, got #{value.class}")
+          .to raise_error(SEPA::ValidationError, "#{attribute} must be a text, a number or a date, got #{value.class}")
       end
     end
 
@@ -56,11 +69,11 @@ RSpec.describe SEPA::Converter do
         def to_s = to_h.to_s
       end
 
-      expect { model.new.label = parameters.new }.to raise_error(SEPA::ValidationError, /label must be a single value/)
+      expect { model.new.label = parameters.new }.to raise_error(SEPA::ValidationError, /label must be a text, a number or a date/)
     end
 
     it 'converts any other value to its text' do
-      [:a, 12, true, Date.new(2026, 1, 2)].each do |value|
+      [:a, 12, Date.new(2026, 1, 2)].each do |value|
         expect(model.new.tap { |instance| instance.label = value }.label).to eq(value.to_s)
       end
     end

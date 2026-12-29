@@ -96,6 +96,14 @@ RSpec.describe SEPA::Rules do
     end
   end
 
+  it 'refuses a transaction to which a custom validator adds an error' do
+    rule = Class.new { def validate(record, _profile) = record.is_a?(SEPA::Transaction) && record.errors.add(:reference, 'is required') }
+    sct = credit_transfer_message(profile: SEPA::Profiles::EPC::SCT_09.with(id: 'test.errors', validators: [rule.new]))
+
+    expect { sct.add_transaction(credit_transfer_transaction) }.to raise_error(SEPA::ValidationError, 'Reference is required')
+    expect(sct.transactions).to be_empty
+  end
+
   it 'makes the message invalid when the account no longer fits the profile' do
     sct = build_ct(SEPA::Profiles::EPC::SCT_09) { |message| message.add_transaction(credit_transfer_transaction) }
     sct.account.name = '«»'
@@ -126,6 +134,15 @@ RSpec.describe SEPA::Rules do
     end
   end
 
+  it 'refuses the LEI of the bank of the creditor without its BIC' do
+    lei = { agent_lei: SEPA::TestData::LEI }
+
+    [SEPA::Profiles::EPC::SCT_09, SEPA::Profiles::GB::SCT_09].each do |profile|
+      expect { transfer(profile, bic: nil, **lei) }.to raise_error(SEPA::ValidationError, /\] agent_lei requires the bic/)
+      expect { transfer(profile, **lei) }.not_to raise_error
+    end
+  end
+
   describe 'references in every profile' do
     def written(profile, reference)
       message = if profile.family == :direct_debit
@@ -137,7 +154,6 @@ RSpec.describe SEPA::Rules do
     end
 
     iso, others = SEPA::ProfileRegistry.all.partition { |profile| profile.id.match?(/\Aiso\.pain\.00[18]\.001/) }
-    chaps, sepa = others.partition { |profile| profile.id.start_with?('gb.sct') }
 
     iso.each do |profile|
       it("are left as they are in #{profile.id}") { expect(written(profile, 'Ré_1')).to eq('Ré_1') }
@@ -147,11 +163,11 @@ RSpec.describe SEPA::Rules do
       it("are converted in #{profile.id}") { expect(written(profile, 'Ré_1')).to eq('Re-1') }
     end
 
-    (iso + chaps).each do |profile|
+    iso.each do |profile|
       it("accept any slash in #{profile.id}") { expect(written(profile, 'A//B')).to eq('A//B') }
     end
 
-    sepa.each do |profile|
+    others.each do |profile|
       it "refuse a double slash in #{profile.id}" do
         expect { written(profile, 'A//B') }.to raise_error(SEPA::ValidationError, /reference must not start or end/)
       end

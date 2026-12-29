@@ -38,12 +38,14 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
 - **BREAKING**: `same_mandate_new_debtor_agent` refuses anything but `true`, `false` and `nil`
 - **BREAKING**: SPS profiles refuse a QR-IBAN without `QRR` reference or as the debtor account, `QRR` in a SEPA payment and any reference type other than `QRR` and `SCOR`, and invalid `SCOR` references in domestic payments
+- **BREAKING**: SPS profiles refuse the `SEPA` service level in CHF
 - **BREAKING**: SPS profiles require the `bic` of a foreign creditor, except in a SEPA payment
 - **BREAKING**: the account is checked against the profile in `to_xml`, no longer in `new`
 - **BREAKING**: profile validators receive each transaction, frozen, in `add_transaction`, then the message in `to_xml`; `Profile#with` replaces `validators` and stages instead of merging them
 - **BREAKING**: an explicit `service_level: nil` is kept in EUR instead of becoming `SEPA`; SEPA profiles refuse it
 - **BREAKING**: a blank text is left out of the file instead of being refused; blank codes, references and dates are still refused
-- **BREAKING**: a collection or an object given as a text is refused instead of being written in its Ruby form
+- **BREAKING**: a boolean, a collection or an object given as a text is refused instead of being written in its Ruby form or ignored
+- **BREAKING**: credit transfers refuse the `agent_lei` of the creditor's bank without its `bic`, except in ISO and SPS profiles
 - **BREAKING**: direct debits refuse an `address` or `agent_lei` of the message account that no payment block writes
 - `valid?` on a message also checks the rules of the profile
 - The 999,999,999.99 limit applies to SEPA payments only
@@ -69,6 +71,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Binary strings are read as UTF-8, invalid bytes become `.` instead of being removed
 - A `Hash` or an object of the wrong class given as an address, contact or account raises `SEPA::ValidationError` instead of `NoMethodError`
 - Payments in different currencies no longer share a payment block
+- A transaction to which a custom validator adds an error is refused instead of being paid
 - `batch_id` finds a reference the character set changed
 - Identical `creditor_account` objects share one payment block
 - Changing the string given as `message_identification` or `creation_date_time` no longer changes the message

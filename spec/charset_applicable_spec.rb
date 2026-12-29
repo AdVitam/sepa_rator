@@ -71,6 +71,17 @@ RSpec.describe SEPA::CharsetApplicable do
     expect(address.town_name).to eq('München')
   end
 
+  it 'keeps the address read from the message account, for a later change to reach the file' do
+    message = direct_debit_message(profile: SEPA::Profiles::EPC::SDD_08, address: address)
+    message.add_transaction(direct_debit_transaction)
+    read = message.account.address
+    expect(message).to be_valid
+
+    read.town_name = 'Köln'
+    expect(message.to_xml).to have_xml('//Cdtr/PstlAdr/TwnNm', 'Koln')
+    expect(address.town_name).to eq('München')
+  end
+
   it 'leaves e-mails, URLs and contact identifiers out of the conversion' do
     details = SEPA::ContactDetails.new(name: 'A_B', email_address: 'jane_doe@example.com', url_address: 'https://example.com/~jane?a=1&b=2',
                                        other_contacts: [{ channel_type: 'CHAT', id: 'jane_doe@chat' }])
@@ -96,6 +107,16 @@ RSpec.describe SEPA::CharsetApplicable do
     sct.add_transaction(credit_transfer_transaction)
     sct.initiation_source_name = '«»'
     expect { sct.to_xml }.to raise_error(SEPA::ValidationError, /Initiation source name is too short/)
+  end
+
+  it 'replaces invalid bytes with dots, and rejects a text made of them' do
+    [SEPA::Profiles::EPC::SCT_09, SEPA::Profiles::ISO::SCT_09].product(%i[name remittance_information]).each do |profile, field|
+      sct = build_ct(profile) { |message| message.add_transaction(credit_transfer_transaction(field => "Andr\xE9")) }
+
+      expect(sct.to_xml).to include('>Andr.</')
+      expect { sct.add_transaction(credit_transfer_transaction(field => "\xE9\xE8 \xFF")) }
+        .to raise_error(SEPA::ValidationError, /has no character the profile accepts/), "#{profile.id} #{field}"
+    end
   end
 
   it 'counts a blank text as nil' do
@@ -137,16 +158,16 @@ RSpec.describe SEPA::CharsetApplicable do
       }.flat_map { |attribute, list| list.map { |entry| [attribute, entry] } }
 
       entries.each do |attribute, entry|
-        expect { SEPA::CreditTransferTransaction.new(attribute => [entry]) }.to raise_error(SEPA::ValidationError, /must be a single value, got #{value.class}/), entry.to_s
+        expect { SEPA::CreditTransferTransaction.new(attribute => [entry]) }.to raise_error(SEPA::ValidationError, /must be a text, a number or a date, got #{value.class}/), entry.to_s
       end
-      expect { SEPA::ContactDetails.new(other_contacts: [{ id: value }]) }.to raise_error(SEPA::ValidationError, /\Aid must be a single value/)
+      expect { SEPA::ContactDetails.new(other_contacts: [{ id: value }]) }.to raise_error(SEPA::ValidationError, /\Aid must be a text, a number or a date/)
     end
   end
 
   it 'refuses a Set or an object given as a list or inside one' do
     [Set['a'], [Set['a']], [Object.new]].each do |value|
       expect { SEPA::CreditTransferTransaction.new(additional_remittance_information: value) }
-        .to raise_error(SEPA::ValidationError, /\Aan entry must be a single value/), value.to_s
+        .to raise_error(SEPA::ValidationError, /\Aan entry must be a text, a number or a date/), value.to_s
     end
   end
 

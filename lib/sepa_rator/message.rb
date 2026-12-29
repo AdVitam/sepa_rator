@@ -16,7 +16,7 @@ module SEPA
     attr_reader :account, :profile, :initiation_source_name, :initiation_source_provider
 
     # The account stays mutable after construction.
-    validate { admit(account) }
+    validate { admit_account }
     validates_presence_of :transactions
     validates_length_of :initiation_source_name, within: 1..140, allow_nil: true
     validates_length_of :initiation_source_provider, within: 1..35, allow_nil: true
@@ -44,7 +44,9 @@ module SEPA
       @profile = resolve_profile(country: country, version: version, profile: profile)
       @groups = {}
       @group_numbers = {}
-      @account = admit(account_class.new(account_options))
+      @account_copies = {}.compare_by_identity
+      @account = account_class.new(account_options)
+      admit_account
     end
 
     def initiation_source_name=(value)
@@ -62,9 +64,10 @@ module SEPA
     # @raise [SEPA::ValidationError] if the transaction is invalid
     def add_transaction(options)
       transaction = admit(transaction_class.new(options))
-      raise SEPA::ValidationError, transaction.errors.full_messages.join("\n") unless transaction.valid?
+      raise_errors(transaction) unless transaction.valid?
 
       run_validators(transaction.freeze)
+      raise_errors(transaction) if transaction.errors.any?
 
       group = transaction_group(transaction)
       @group_numbers[group] ||= @group_numbers.size + 1
@@ -91,7 +94,7 @@ module SEPA
     # @raise [SEPA::ValidationError] if the message or account is invalid
     # @raise [SEPA::SchemaValidationError] if the generated XML fails XSD validation
     def to_xml
-      raise SEPA::ValidationError, errors.full_messages.join("\n") unless valid?
+      raise_errors(self) unless valid?
 
       doc = Nokogiri::XML::Builder.new(encoding: 'UTF-8') do |builder|
         builder.Document(xml_namespace_attributes) do
@@ -171,7 +174,13 @@ module SEPA
       charset.text(Converter.text(value))
     end
 
-    def admit(model) = model.detach_nested_models.apply_charset(charset)
+    def admit(model, ...) = model.detach_nested_models(...).apply_charset(charset)
+
+    def admit_account = admit(account, @account_copies)
+
+    def raise_errors(record)
+      raise SEPA::ValidationError, record.errors.full_messages.join("\n")
+    end
 
     # The rules expect well-formed values.
     def validate_profile_rules

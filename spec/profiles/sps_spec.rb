@@ -115,7 +115,9 @@ RSpec.describe SEPA::Profiles::SPS do
         expect { transfer({ **payment, **attributes }) }.to raise_error(SEPA::ValidationError, /not a valid creditor reference/)
         expect { transfer({ remittance_information: nil, structured_remittance_issuer: 'ISO', **attributes }) }
           .to raise_error(SEPA::ValidationError, /not a valid creditor reference/)
-        expect { transfer({ remittance_information: nil, **attributes }) }.not_to raise_error
+        [{}, { iban: iban }].each do |creditor|
+          expect { transfer({ remittance_information: nil, **attributes, **creditor }) }.not_to raise_error
+        end
       end
     end
 
@@ -176,6 +178,10 @@ RSpec.describe SEPA::Profiles::SPS do
 
     expect { transfer({ **domestic, **foreign }) }.to raise_error(SEPA::ValidationError, /bic is required for an iban other than CH or LI/)
     expect(transfer(foreign).to_xml).to validate_against(profile.xsd_path)
+  end
+
+  it 'rejects the clearing_id of a creditor in a SEPA payment' do
+    expect { transfer({ iban: iban, bic: nil, clearing_id: '762' }) }.to raise_error(SEPA::ValidationError, /clearing_id "762" is not allowed/)
   end
 
   it 'rejects a BIC with a clearing_id' do

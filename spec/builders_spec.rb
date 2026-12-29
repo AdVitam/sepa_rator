@@ -91,7 +91,7 @@ RSpec.describe SEPA::Builders do
     end
 
     it 'does not write it for the bank of the beneficiary, which is optional' do
-      expect(children(ct_xml(SEPA::Profiles::EPC::SCT_09, bic: nil, agent_lei: SEPA::TestData::LEI), '//CdtrAgt/FinInstnId')).to eq %w[LEI]
+      expect(children(ct_xml(SEPA::Profiles::ISO::SCT_09, bic: nil, agent_lei: SEPA::TestData::LEI), '//CdtrAgt/FinInstnId')).to eq %w[LEI]
     end
 
     [SEPA::Profiles::SPS::SCT_03, SEPA::Profiles::SPS::SCT_09, SEPA::Profiles::SPS::SCT_13].each do |profile|

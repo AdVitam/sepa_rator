@@ -13,7 +13,7 @@ module SEPA
 
       SCT = {
         features: { charset: Charset::EPC },
-        validators: [Rules::Payment.new(Rules::Payment::SEPA_TRANSFER, CHAPS), Rules::BicOnly.new, Rules::TOWN_REQUIRED]
+        validators: [Rules::Payment.new(Rules::Payment::SEPA_TRANSFER, CHAPS), Rules::BicOnly.new, Rules::References.new, Rules::TOWN_REQUIRED]
       }.freeze
       # GBP direct debits go through Bacs (Standard 18), which is not ISO 20022.
       SDD = { features: { charset: Charset::EPC }, validators: Rules::SEPA_COLLECTION_WITH_TOWN }.freeze

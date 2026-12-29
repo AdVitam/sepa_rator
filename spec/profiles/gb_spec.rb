@@ -23,6 +23,14 @@ RSpec.describe SEPA::Profiles::GB do
         .to raise_error(SEPA::ValidationError, /service_level "SEPA" is not allowed, expected nil or "URGP"/)
     end
 
+    it 'rejects a national bank code' do
+      payment = { currency: 'GBP', service_level: nil, bic: nil }
+      message = build_ct(described_class::SCT_09, clearing_id: '200000') { |sct| sct.add_transaction(credit_transfer_transaction(payment)) }
+
+      expect { transfer({ **payment, clearing_id: '200000' }) }.to raise_error(SEPA::ValidationError, /clearing_id "200000" is not allowed/)
+      expect { message.to_xml }.to raise_error(SEPA::ValidationError, /account\.clearing_id is not allowed/)
+    end
+
     it 'has no instant variant' do
       expect { transfer(currency: 'GBP', service_level: nil, local_instrument: 'INST') }
         .to raise_error(SEPA::ValidationError, /local_instrument "INST" is not allowed/)

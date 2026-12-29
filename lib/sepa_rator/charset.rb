@@ -6,7 +6,11 @@ module SEPA
   class Charset
     CONTROL_SPACES = /[\r\n\t]+/
     CONTROLS = /[\x00-\x1F\x7F\uFFFE\uFFFF]/
+    # Stands for the bytes that are not valid in the encoding of the text.
+    INVALID = "\uFFFD"
+    UNWRITABLE = /[\x00-\x1F\x7F\uFFFD-\uFFFF]/
     ALPHANUMERIC = /[[:alnum:]]/
+    ALPHANUMERIC_OR_INVALID = /[[:alnum:]\uFFFD]/
     INVISIBLES = /[\p{Mn}\p{Me}\p{Cf}\p{Cc}]/
 
     LATIN = {
@@ -43,6 +47,7 @@ module SEPA
       'ς' => 's', 'ı' => 'i', **LIGATURES, **PUNCTUATION
     }.freeze
 
+    ISO_BODY = "\u0000-\uFFFC\u{10000}-\u{10FFFF}"
     IDENTIFIER_BODY = "A-Za-z0-9+?/:().,' -"
     EPC_BODY = "A-Za-z0-9/?:().,'+ -"
     DK_BODY = "ÄäÖöÜüß&*$%#{EPC_BODY}".freeze
@@ -68,7 +73,7 @@ module SEPA
       private
 
       # Dots only, in place of a name or a reference: left empty, for the validation to refuse.
-      def unreadable?(value, fitted) = !fitted.match?(ALPHANUMERIC) && value.match?(ALPHANUMERIC)
+      def unreadable?(value, fitted) = !fitted.match?(ALPHANUMERIC) && value.match?(ALPHANUMERIC_OR_INVALID)
 
       def replacement(char)
         return ' ' if char.match?(/\p{Z}/)
@@ -86,17 +91,23 @@ module SEPA
     def self.sanitize(value)
       return if value.nil?
 
-      text = value.to_s
-      text = String.new(text, encoding: Encoding::UTF_8) if text.encoding == Encoding::BINARY
-      text = text.encode('UTF-8', invalid: :replace, undef: :replace, replace: '.').scrub('.') unless text.encoding == Encoding::UTF_8 && text.valid_encoding?
+      text = utf8(value)
       text = text.gsub(CONTROL_SPACES, ' ').gsub(CONTROLS, '') if text.match?(CONTROLS)
       text.strip.freeze
     end
 
-    def initialize(charset_id, text_body)
+    def self.utf8(value)
+      text = value.to_s
+      text = String.new(text, encoding: Encoding::UTF_8) if text.encoding == Encoding::BINARY
+      return text if text.encoding == Encoding::UTF_8 && text.valid_encoding?
+
+      text.encode('UTF-8', invalid: :replace, undef: :replace, replace: INVALID).scrub(INVALID)
+    end
+
+    def initialize(charset_id, text_body, identifier_body = IDENTIFIER_BODY)
       @id = charset_id
-      @text = text_body && Alphabet.new(text_body)
-      @identifier = text_body && Alphabet.new(IDENTIFIER_BODY)
+      @text = Alphabet.new(text_body)
+      @identifier = Alphabet.new(identifier_body)
       freeze
     end
 
@@ -108,7 +119,7 @@ module SEPA
       fit(@identifier, value)
     end
 
-    ISO = new(:iso, nil)
+    ISO = new(:iso, ISO_BODY, ISO_BODY)
     EPC = new(:epc, EPC_BODY)
     DK = new(:dk, DK_BODY)
     AT = new(:at, AT_BODY)
@@ -117,8 +128,7 @@ module SEPA
     private
 
     def fit(alphabet, value)
-      sanitized = self.class.sanitize(value)
-      alphabet && sanitized ? alphabet.fit(sanitized) : sanitized
+      alphabet.fit(self.class.sanitize(value)) unless value.nil?
     end
   end
 end

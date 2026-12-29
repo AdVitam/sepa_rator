@@ -70,10 +70,10 @@ RSpec.describe SEPA::Charset do
       expect(described_class.sanitize("a\uFFFEb\uFFFF")).to eq('ab')
     end
 
-    it 'replaces invalid UTF-8 bytes with a dot' do
+    it 'marks invalid UTF-8 bytes' do
       result = described_class.sanitize((+"abc\xFF").force_encoding('UTF-8'))
 
-      expect(result).to eq('abc.')
+      expect(result).to eq("abc\uFFFD")
       expect(result).to be_valid_encoding
       expect(result.encoding).to eq(Encoding::UTF_8)
     end
@@ -107,6 +107,11 @@ RSpec.describe SEPA::Charset do
         expect(charset.text(value)).to eq(value)
         expect(charset.identifier(value)).to eq(value)
       end
+    end
+
+    it 'replaces invalid bytes with a dot' do
+      expect(charset.text("abc\xFF")).to eq('abc.')
+      expect(charset.identifier("abc\xFF")).to eq('abc.')
     end
 
     it 'sanitizes like Charset.sanitize' do

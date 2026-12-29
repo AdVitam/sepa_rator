@@ -20,9 +20,16 @@ module SEPA
       self
     end
 
-    # Conversion and freezing must never reach the caller's objects.
-    def detach_nested_models
-      each_nested_model { |name, nested| instance_variable_set(name, nested.dup.detach_nested_models) }
+    # Conversion and freezing must never reach the caller's objects. The copies already made are kept:
+    # the caller can hold one, read from the account.
+    def detach_nested_models(copies = {}.compare_by_identity)
+      each_nested_model do |name, nested|
+        next if copies.key?(nested)
+
+        copy = nested.dup.detach_nested_models(copies)
+        copies[copy] = true
+        instance_variable_set(name, copy)
+      end
       self
     end
 

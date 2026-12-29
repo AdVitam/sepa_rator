@@ -93,7 +93,7 @@ modified.
 | `iban` | **Required**, uppercase, no space |
 | `amount` | **Required**, positive, rounded to 2 decimals |
 | `currency` | Default: `'EUR'` |
-| `bic`, `agent_lei` | Bank of the other party |
+| `bic`, `agent_lei` | Bank of the other party. In a credit transfer, the LEI needs the BIC, except in the ISO and SPS profiles |
 | `reference` | End-to-end reference, max 35 characters. Default: `'NOTPROVIDED'` |
 | `instruction` | Reference for your bank only, max 35 characters |
 | `uetr` | Tracking identifier, a lowercase UUID v4 |
@@ -158,7 +158,8 @@ sdd.add_transaction(
 Exception: `:de` and `:at` in `:v03`/`:v02` and the old EPC schemas (`pain.001.002/003.03`, `pain.008.002/003.02`) only
 take the unstructured form. The raw ISO profiles have no rule of their own.
 
-The EPC has not set an end date for unstructured addresses, but a bank can refuse them earlier: prefer the other forms.
+The EPC has postponed the end of unstructured addresses without a new date, but a bank can refuse them earlier: in France,
+the CFONB had announced their end for 15 November 2026. Prefer the other forms.
 
 ```ruby
 SEPA::Address.new(street_name: 'Rue de Rivoli', building_number: '1', post_code: '75001', town_name: 'Paris', country_code: 'FR')
@@ -355,7 +356,7 @@ sct.add_transaction(
 | ISO | None: only what the XSD checks | None. Also accepts `COR1` (deprecated) and, in `:v08`/`:v12`, the sequence type `RPRE` |
 
 `message_identification`, `reference`, `instruction`, the mandate references and the identifiers of an account cannot
-start or end with `/`, nor contain `//` (EPC230-15), except in the ISO profiles and in GB credit transfers.
+start or end with `/`, nor contain `//` (EPC230-15), except in the ISO profiles.
 
 The gem does not check these rules of the EPC and SIX guides: a single identifier for the sender of the file, `SCOR` as
 the only ISO reference code, 140 characters for a whole structured remittance block, tags included, and the optional
@@ -394,7 +395,7 @@ These errors inherit from `SEPA::Error`. A misuse of the API (unknown profile, m
 | Error | Raised by | When |
 |---|---|---|
 | `SEPA::ValidationError` | `add_transaction`, `to_xml` | A value is invalid or breaks a rule of the profile |
-| `SEPA::ValidationError` | `new` and any setter | A collection or an object is given as a text, a number or a date |
+| `SEPA::ValidationError` | `new` and any setter | A boolean, a collection or an object is given as a text, a number or a date |
 | `SEPA::SchemaValidationError` | `to_xml` | The XSD refuses the file |
 | `SEPA::Error` | `to_xml` | The XSD is missing: the message names the [companion gem](README.md#installation) to add |
 | `SEPA::UnknownCountryError`, `SEPA::UnsupportedVersionError` | `new` | Wrong `country:` or `version:` |
@@ -433,10 +434,11 @@ end
 
 `SEPA::Profile#with` derives a profile from another one. `features:` is merged, any other field is replaced.
 
-A validator is any object that answers `validate(record, profile)` and raises `SEPA::ValidationError`. It is called by
-`add_transaction` with the transaction, frozen, then by `valid?` and `to_xml` with the message. `SEPA::Rules` holds the
-ones of the gem: `Payment`, `PostalAddress`, `References`, `BicOnly`, `SingleInitiatingParty`, `Swiss`, and the EPC sets
-`SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`, `SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
+A validator is any object that answers `validate(record, profile)` and refuses a record by raising
+`SEPA::ValidationError` or by adding to `record.errors`. It is called by `add_transaction` with the transaction, frozen,
+then by `valid?` and `to_xml` with the message. `SEPA::Rules` holds the ones of the gem: `Payment`, `PostalAddress`,
+`References`, `BicOnly`, `SingleInitiatingParty`, `Swiss`, and the EPC sets `SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`,
+`SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
 
 ```ruby
 class ReferenceRequired
@@ -490,7 +492,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 |---|---|
 | Ruby 3.3 and Nokogiri 1.17 are required | Upgrade them |
 | `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12`. These schemas have shorter fields: `street_name` 70 characters, `town_name`, `town_location_name`, `district_name` and `building_name` 35, instead of 140, and `initiating_party_identifier` 35 instead of 256 | Shorten them, or pass `version: :v13` or `:v12` |
-| For the same reason, `:latest` refuses `care_of`, `unit_number`, `url_address`, `initiation_source_*`, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` and `type_proprietary` | Drop them, or pass `version: :v13` or `:v12` |
+| For the same reason, `:latest` refuses `care_of`, `unit_number`, `url_address`, `initiation_source_*`, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code`, `type_proprietary`, `preferred_method: 'ONLI'` and any code of `instructions_for_creditor_agent` other than `CHQB`, `HOLD`, `PHOB` and `TELB` | Drop them, or pass `version: :v13` or `:v12` |
 | `:de`, `:at` and `:ch` (credit transfers) without `version:` are now checked against a national XSD, which refuses fields that passed, such as contact details, `agent_lei` or `uetr` | Add the [companion gem](README.md#installation) and check the [fields](#fields-by-version-and-profile) you use, or pass `version: :v13` or `:v12` |
 | `requested_date` defaults to today or tomorrow instead of 1999-01-01, now refused | Drop 1999-01-01, pass a real date or none |
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
@@ -501,13 +503,14 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | A blank text counts as `nil`: a blank `remittance_information` is left out of the file instead of being refused | Check it before, if it is required |
 | `original_creditor_account` with an IBAN, a BIC or a LEI, which were ignored, is refused | Keep the former name and identifier |
 | References and identifiers with a leading, trailing or double `/` are refused, `message_identification`, `initiating_party_identifier` and mandate references included | Rename them. If your bank accepts them in mandates already signed, use a [custom profile](#custom-profiles) without `Rules::References` |
-| Structured and hybrid addresses need a town, a country alone is refused | Set `town_name` |
+| Structured and hybrid addresses need a town, a country alone is refused | Set `town_name`, or `address_line1` where only the [unstructured form](#addresses) is accepted |
 | `\|` is refused in `message_identification`, `creation_date_time` must be a full ISO 8601 date and time | Pass a `Time` |
 | `initiation_source_provider` alone is refused | Set `initiation_source_name` too |
 | `same_mandate_new_debtor_agent` only takes `true`, `false` or `nil` | Convert `'1'` or `'true'` yourself |
 | Unknown characters become `.` instead of being removed | Clean them up before, if you mind |
 | A text the character set empties, such as `«»`, or whose letters and digits are all unknown, such as `王小明`, is refused | Pass `nil` or a real text |
-| A collection or an object given as a text, a number or a date is refused in `new` and in the setters, no longer written in its Ruby form | Pass a `String` |
+| A boolean, a collection or an object given as a text, a number or a date is refused in `new` and in the setters | Pass a `String`, or `nil` instead of `false` |
+| `agent_lei` of the creditor's bank without its `bic` is refused in credit transfers, except in the ISO and SPS profiles | Set the `bic`, or drop the LEI |
 | `SEPA::DebtorAddress` and `SEPA::CreditorAddress`, which added nothing, are gone | Use `SEPA::Address` |
 | In a direct debit, `address` or `agent_lei` of the message account is refused when every transaction has its own `creditor_account` | Set them on these accounts |
 | `SMNDA` is written in `OrgnlDbtrAcct` and cannot be combined with `original_debtor_account` | Set only one of them |
@@ -520,6 +523,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | A reference type or issuer without `structured_remittance_information`, and unknown keys in nested hashes, are refused | Remove them, they were ignored |
 | `:ch`: a QR-IBAN without a `QRR` reference, an invalid `SCOR` reference in a domestic payment and any other reference type are refused | Fix the reference, see [Switzerland](#switzerland) |
 | `:ch`: the `bic` of a foreign creditor is required, except in a SEPA payment | Set it |
+| `:ch`: `service_level: 'SEPA'` is refused in CHF | Omit it |
 | `:ch`: a `QRR` reference is refused in a SEPA payment, the default in EUR | Pass `service_level: nil` for a QR-bill in EUR |
 | `:ch`: a QR-IBAN is refused as your own account | Use the ordinary IBAN of the account |
 | `SEPA::BICValidator::V03_REGEX` and `V09_REGEX` are gone | Use `REGEX` |

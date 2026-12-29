@@ -37,19 +37,26 @@ module SEPA
     class << self
       def text(value) = Charset.sanitize(value).presence
       # Text the character set leaves alone.
-      alias verbatim text
+      def verbatim(value) = text(value)&.tr(Charset::INVALID, '.')
 
-      def code(value) = Charset.sanitize(value)
-      alias identifier code
+      def identifier(value) = Charset.sanitize(value)
+
+      # Never rewritten, a mandate reference would name another mandate: left empty, for the validation to refuse.
+      def code(value)
+        return if value.nil?
+
+        value = Charset.utf8(value).strip
+        value.match?(Charset::UNWRITABLE) ? '' : value.freeze
+      end
 
       def number(value) = value.is_a?(Numeric) ? value : text(value)
 
-      # A collection, or an object without a text of its own, would be written in its Ruby form.
+      # A boolean, a collection, or an object without a text of its own, would be written in its Ruby form.
       def refuse_opaque(attribute, value)
         return if value.nil? || value.is_a?(String)
-        return unless value.respond_to?(:to_h) || value.to_s.start_with?('#<')
+        return unless [true, false].include?(value) || value.respond_to?(:to_h) || value.to_s.start_with?('#<')
 
-        raise SEPA::ValidationError, "#{attribute} must be a single value, got #{value.class}"
+        raise SEPA::ValidationError, "#{attribute} must be a text, a number or a date, got #{value.class}"
       end
 
       def decimal(value)

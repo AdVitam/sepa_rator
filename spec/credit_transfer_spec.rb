@@ -105,6 +105,7 @@ RSpec.describe SEPA::CreditTransfer do
           profile = send(profile_key)
           xml = build_ct(profile, bic: nil, &setup).to_xml
           expect(xml).to validate_against("#{profile.iso_schema}.xsd")
+          expect(Nokogiri::XML(xml).remove_namespaces!.xpath('//Cdtr/PstlAdr/*').map(&:text)).to eq ['CH', 'Mustergasse 123', '1234 Musterstadt']
         end
       end
     end
@@ -343,6 +344,8 @@ RSpec.describe SEPA::CreditTransfer do
           sct.add_transaction(credit_transfer_transaction.merge(requested_date: Date.today + 2, batch_booking: true, amount: 8))
           sct.add_transaction(credit_transfer_transaction.merge(requested_date: Date.today + 2, batch_booking: true,
                                                                 category_purpose: 'SALA', amount: 6))
+          sct.add_transaction(credit_transfer_transaction.merge(requested_date: Date.today + 2, batch_booking: true,
+                                                                category_purpose: 'SALA', amount: 7))
           sct.to_xml
         end
 
@@ -364,6 +367,10 @@ RSpec.describe SEPA::CreditTransfer do
           expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf[2]/CtrlSum', '2.00')
           expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf[3]/CtrlSum', '4.00')
           expect(xml).to have_xml('//Document/CstmrCdtTrfInitn/PmtInf[4]/CtrlSum', '8.00')
+        end
+
+        it 'counts the transactions of each payment block' do
+          expect(Nokogiri::XML(xml).remove_namespaces!.xpath('//PmtInf/NbOfTxs').map(&:text)).to eq(%w[1 1 1 1 2])
         end
       end
 
