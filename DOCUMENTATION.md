@@ -115,7 +115,7 @@ A `Time` counts for the day it shows in its own zone: convert a UTC time first, 
 
 | Attribute | Notes |
 |---|---|
-| `service_level` | `SEPA`, another code of up to 4 characters where the [profile](#rules-by-profile) allows it, or `nil`. Default: `SEPA` in EUR, `nil` otherwise. An explicit `nil` is kept |
+| `service_level` | `SEPA`, another uppercase code of up to 4 characters where the [profile](#rules-by-profile) allows it, or `nil`. Default: `SEPA` in EUR, `nil` otherwise. An explicit `nil` is kept |
 | `local_instrument` | `INST` for an [instant transfer](#instant-credit-transfers), or `SDCL` with `:es` |
 | `category_purpose` | Purpose of the whole batch, max 4 characters (`SALA`, …) |
 | `clearing_id` | National bank code of the creditor: domestic [Swiss](#switzerland) payments and ISO profiles only |

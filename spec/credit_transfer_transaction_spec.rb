@@ -53,12 +53,12 @@ RSpec.describe SEPA::CreditTransferTransaction do
   end
 
   context 'Service level code' do
-    it 'allows any code, the profile restricting it' do
+    it 'allows any uppercase code, the profile restricting it' do
       expect(SEPA::CreditTransferTransaction).to accept(nil, 'X', 'SDVA', 'NURG', for: :service_level)
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept('', 'SEPAX', for: :service_level)
+      expect(SEPA::CreditTransferTransaction).not_to accept('', 'SEPAX', 'urgp', 'Sepa', for: :service_level)
     end
   end
 

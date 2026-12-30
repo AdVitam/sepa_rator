@@ -61,7 +61,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: a message can no longer be copied with `dup` or `clone`, both would have sent the same payments
 - **BREAKING**: `NestedModelValidator` is now `SEPA::NestedModelValidator`
 - `valid?` on a message also checks the rules of the profile
-- ISO profiles accept any `service_level` of 1 to 4 characters
+- ISO profiles accept any uppercase `service_level` of 1 to 4 characters
 - The 999,999,999.99 limit applies to SEPA payments only
 - XML generation is faster, and its cost is linear in the number of payment blocks
 - Documentation rewritten

@@ -27,6 +27,7 @@ module SEPA
 
     validates_inclusion_of :credit_transfer_mandate_frequency, in: FREQUENCY_CODES, allow_nil: true
     validates_length_of :service_level, :category_purpose, :instruction_for_debtor_agent_code, within: 1..4, allow_nil: true
+    validates_format_of :service_level, without: /[a-z]/, message: 'must be uppercase', allow_nil: true
     validates_length_of :local_instrument, :clearing_id, within: 1..35, allow_nil: true
     validates_length_of :credit_transfer_mandate_id, maximum: 35
     validates_length_of :debtor_agent_instruction, :instruction_for_debtor_agent, maximum: 140
