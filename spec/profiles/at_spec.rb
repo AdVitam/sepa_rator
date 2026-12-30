@@ -123,6 +123,35 @@ RSpec.describe SEPA::Profiles::AT do
     end
   end
 
+  describe 'same-day urgent transfers (SDVA)' do
+    def transfer(profile, attributes = {})
+      address = SEPA::Address.new(country_code: 'AT', town_name: 'Wien') unless profile == described_class::SCT_03
+      build_ct(profile) do |sct|
+        sct.add_transaction(credit_transfer_transaction(service_level: 'SDVA', creditor_address: address, **attributes))
+      end
+    end
+
+    [described_class::SCT_03, described_class::SCT_09].each do |profile|
+      it "writes SDVA on the payment block in #{profile.id}" do
+        xml = transfer(profile).to_xml
+
+        expect(xml).to validate_against(profile.xsd_path)
+        expect(xml).to have_xml('//PmtInf/PmtTpInf/SvcLvl/Cd', 'SDVA')
+      end
+
+      it "refuses an instant SDVA transfer and other service levels in #{profile.id}" do
+        expect { transfer(profile, local_instrument: 'INST') }.to raise_error(SEPA::ValidationError, /local_instrument "INST" is not allowed/)
+        expect { transfer(profile, service_level: 'URGP') }
+          .to raise_error(SEPA::ValidationError, /service_level "URGP" is not allowed, expected "SEPA" or "SDVA"/)
+      end
+    end
+
+    it 'is refused in at.sct.13' do
+      expect { transfer(described_class::SCT_13) }
+        .to raise_error(SEPA::ValidationError, /service_level "SDVA" is not allowed, expected "SEPA"/)
+    end
+  end
+
   describe 'ISO-based v12/v13' do
     it 'keeps name, creditor identifier and contact details in InitgPty' do
       sdd = direct_debit_message(profile: described_class::SDD_12,

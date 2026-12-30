@@ -31,24 +31,5 @@ module SEPA
 
     # @abstract Identifiers checked by the profile's {Rules}.
     def references = {}.freeze
-
-    protected
-
-    def build_organisation_id(builder, profile, identifier, scheme: nil)
-      return unless identifier || initiating_party_bic || initiating_party_lei
-
-      builder.Id do
-        builder.OrgId do
-          builder.__send__(profile.features.org_bic_tag, initiating_party_bic) if initiating_party_bic
-          builder.LEI(initiating_party_lei) if initiating_party_lei
-          if identifier
-            builder.Othr do
-              builder.Id(identifier)
-              builder.SchmeNm { builder.Prtry(scheme) } if scheme
-            end
-          end
-        end
-      end
-    end
   end
 end

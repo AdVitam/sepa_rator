@@ -560,6 +560,20 @@ RSpec.describe SEPA::DirectDebit do
           expect(doc.at_xpath("//AmdmntInfDtls/#{expected}")&.text).to eq('SMNDA')
           expect(doc.xpath('//AmdmntInfDtls/OrgnlDbtrAgt | //AmdmntInfDtls/OrgnlDbtrAcct').size).to eq(1)
         end
+
+        it "writes the electronic signature unaltered, with and without amendment, for #{profile.id}" do
+          signature = "MAR//q1_Zé@&<€==#{'x' * 1009}"
+          sdd = build_dd(profile)
+          sdd.add_transaction(direct_debit_transaction.merge(electronic_signature: signature))
+          sdd.add_transaction(direct_debit_transaction.merge(electronic_signature: signature, original_mandate_id: 'OLD-42'))
+          xml = sdd.to_xml # raises on XSD violation
+
+          mandates = Nokogiri::XML(xml).remove_namespaces!.xpath('//MndtRltdInf')
+          expect(mandates.map { |mandate| mandate.element_children.map(&:name) }).to eq(
+            [%w[MndtId DtOfSgntr ElctrncSgntr], %w[MndtId DtOfSgntr AmdmntInd AmdmntInfDtls ElctrncSgntr]]
+          )
+          expect(mandates.map { |mandate| mandate.at_xpath('ElctrncSgntr').text }).to eq([signature, signature])
+        end
       end
 
       context 'with mandate amendments' do

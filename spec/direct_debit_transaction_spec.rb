@@ -141,6 +141,22 @@ RSpec.describe SEPA::DirectDebitTransaction do
     end
   end
 
+  context 'Electronic Signature' do
+    it 'accepts up to 1025 characters' do
+      expect(SEPA::DirectDebitTransaction).to accept(nil, 'MAR-2026/0001', 'x' * 1025, for: :electronic_signature)
+    end
+
+    it 'refuses a blank, unwritable or longer value rather than dropping it' do
+      expect(SEPA::DirectDebitTransaction).not_to accept('', '  ', "AB\nCD", "AB\u0000CD", "AB\xFF", 'x' * 1026, for: :electronic_signature)
+    end
+
+    it 'keeps characters outside the EPC repertoire' do
+      signature = 'q1_Zé@&€=='
+
+      expect(SEPA::DirectDebitTransaction.new(electronic_signature: signature).electronic_signature).to eq(signature)
+    end
+  end
+
   context 'Mandate Date of Signature' do
     around { |example| travel_to(Time.new(2025, 6, 15, 12, 0, 0)) { example.run } }
 

@@ -12,10 +12,11 @@ module SEPA
     }.freeze
     ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
 
-    # `converted_attributes` holds the kind of each attribute, inherited ones included.
+    # `converted_attributes` holds the kind of each attribute, inherited ones included. `charset_variables` is
+    # derived from it once per class: `apply_charset` runs on every transaction.
     def self.extended(model)
       super
-      model.class_attribute :converted_attributes, instance_accessor: false, default: {}.freeze
+      model.class_attribute :converted_attributes, :charset_variables, instance_accessor: false, default: {}.freeze
     end
 
     # A blank `text`, `verbatim` or `nested` value becomes nil. A blank code, identifier or
@@ -26,10 +27,13 @@ module SEPA
       attr_reader(*attributes)
 
       self.converted_attributes = converted_attributes.merge(attributes.to_h { |attribute| [attribute, to] }).freeze
+      self.charset_variables = converted_attributes.select { |_attribute, kind| CHARSET_KINDS.include?(kind) }
+                                                   .transform_keys { |attribute| :"@#{attribute}" }.freeze
       attributes.each do |attribute|
+        variable = :"@#{attribute}"
         define_method(:"#{attribute}=") do |value|
           Converter.refuse_opaque(attribute, value) unless to == :nested
-          instance_variable_set(:"@#{attribute}", Converter.public_send(to, value))
+          instance_variable_set(variable, Converter.public_send(to, value))
         end
       end
     end

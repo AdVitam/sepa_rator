@@ -761,6 +761,17 @@ RSpec.describe SEPA::CreditTransfer do
         expect(build_ct(sct_03, &setup).to_xml)
           .to have_xml('//Document/CstmrCdtTrfInitn/PmtInf/PmtTpInf/SvcLvl/Cd', 'URGP')
       end
+
+      it 'takes any code of 1 to 4 characters in the ISO profiles' do
+        [sct_03, sct_09, sct_13].each do |profile|
+          xml = build_ct(profile) { |sct| sct.add_transaction(credit_transfer_transaction(service_level: 'X')) }.to_xml
+
+          expect(xml).to validate_against("#{profile.iso_schema}.xsd")
+          expect(xml).to have_xml('//PmtInf/PmtTpInf/SvcLvl/Cd', 'X')
+        end
+        expect { build_ct(sct_09) { |sct| sct.add_transaction(credit_transfer_transaction(service_level: 'SEPAX')) } }
+          .to raise_error(SEPA::ValidationError, /Service level is too long/)
+      end
     end
 
     context 'with structured_remittance_information' do

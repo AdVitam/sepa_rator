@@ -8,8 +8,7 @@ module SEPA
     end
 
     def apply_charset(charset)
-      each_charset_attribute do |attribute, kind|
-        name = :"@#{attribute}"
+      self.class.charset_variables.each do |name, kind|
         value = instance_variable_get(name)
         next if value.nil?
 
@@ -59,14 +58,8 @@ module SEPA
     private
 
     def validate_text_survives_charset
-      each_charset_attribute do |attribute, _kind|
-        errors.add(attribute, 'is empty or has no character the profile accepts') if emptied?(public_send(attribute))
-      end
-    end
-
-    def each_charset_attribute
-      self.class.converted_attributes.each do |attribute, kind|
-        yield attribute, kind if Converter::CHARSET_KINDS.include?(kind)
+      self.class.charset_variables.each_key do |name|
+        errors.add(name[1..], 'is empty or has no character the profile accepts') if emptied?(instance_variable_get(name))
       end
     end
 

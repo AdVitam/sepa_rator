@@ -52,6 +52,28 @@ RSpec.describe SEPA::Rules do
     end
   end
 
+  it 'takes the local instrument SDCL in ES only' do
+    ids = %w[epc.sct.09 cfonb.sct.09 be.sct.09 dk.sct.09.gbic5 at.sct.09 gb.sct.09 sps.sct.09]
+
+    ids.each do |id|
+      expect { transfer(SEPA::ProfileRegistry[id], local_instrument: 'SDCL') }
+        .to raise_error(SEPA::ValidationError, /local_instrument "SDCL" is not allowed/)
+    end
+  end
+
+  it 'lets ES mix SDCL with ordinary transfers, not with instant ones' do
+    [SEPA::Profiles::ES::SCT_03, SEPA::Profiles::ES::SCT_09, SEPA::Profiles::ES::SCT_13].each do |profile|
+      message = lambda do |instruments|
+        build_ct(profile) { |sct| instruments.each { |instrument| sct.add_transaction(credit_transfer_transaction(local_instrument: instrument)) } }
+      end
+
+      xml = message.call([nil, 'SDCL']).to_xml
+      expect(xml).to validate_against(profile.xsd_path)
+      expect(xml).to have_xml('//PmtInf/PmtTpInf/LclInstrm/Cd', 'SDCL')
+      expect { message.call(%w[SDCL INST]).to_xml }.to raise_error(SEPA::ValidationError, /instant and ordinary transfers must not be mixed/)
+    end
+  end
+
   it 'refuses to mix instant and ordinary transfers in DK and ES only' do
     message = lambda do |profile, instruments|
       build_ct(profile) { |sct| instruments.each { |instrument| sct.add_transaction(credit_transfer_transaction(local_instrument: instrument)) } }
@@ -101,7 +123,8 @@ RSpec.describe SEPA::Rules do
   end
 
   it 'has schemes nobody can widen for every profile' do
-    schemes = [SEPA::Rules::Payment::SEPA_TRANSFER, SEPA::Rules::Payment::SEPA_COLLECTION, SEPA::Profiles::GB::CHAPS,
+    schemes = [SEPA::Rules::Payment::SEPA_TRANSFER, SEPA::Rules::Payment::SEPA_COLLECTION, SEPA::Profiles::GB::GBP,
+               SEPA::Profiles::AT::SAME_DAY, SEPA::Profiles::ES::SAME_DAY,
                SEPA::Profiles::SPS::SEPA_PAYMENT, SEPA::Profiles::SPS::DOMESTIC_PAYMENT, SEPA::Profiles::SPS::DOMESTIC_INSTANT]
 
     expect(schemes.flat_map { |scheme| [scheme, *scheme.values] }).to all(be_frozen)

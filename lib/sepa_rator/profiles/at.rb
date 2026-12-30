@@ -7,15 +7,17 @@ module SEPA
       ISO_FEATURES = { charset: Charset::AT }.freeze
       PSA_FEATURES = { charset: Charset::AT, exclusive_initiating_party: true }.freeze
       SINGLE_PARTY = [Rules::SingleInitiatingParty.new].freeze
+      # Same-day urgent transfers, which the PSA takes at payment block level only.
+      SAME_DAY = Rules::Payment::SEPA_TRANSFER.merge(service_level: %w[SDVA], local_instrument: [nil]).each_value(&:freeze).freeze
 
       # The PSA v03/v02 PostalAddress6 only holds Ctry + AdrLine.
       SCT_03 = ProfileRegistry.register(
         EPC::SCT_03.with(id: 'at.sct.03', xsd_path: 'at/pain.001.001.03.at.004.xsd', features: PSA_FEATURES,
-                         validators: Rules::SEPA_TRANSFER + SINGLE_PARTY)
+                         validators: Rules.sepa_transfer(Rules::ANY_ADDRESS, SAME_DAY) + SINGLE_PARTY)
       )
       SCT_09 = ProfileRegistry.register(
         EPC::SCT_09.with(id: 'at.sct.09', xsd_path: 'at/pain.001.001.09.at.005.xsd', features: PSA_FEATURES,
-                         validators: Rules::SEPA_TRANSFER_WITH_TOWN + SINGLE_PARTY)
+                         validators: Rules.sepa_transfer(Rules::TOWN_REQUIRED, SAME_DAY) + SINGLE_PARTY)
       )
       SCT_13 = ProfileRegistry.register(
         EPC::SCT_13.with(id: 'at.sct.13', features: ISO_FEATURES, validators: Rules::SEPA_TRANSFER_WITH_TOWN)

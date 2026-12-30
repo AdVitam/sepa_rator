@@ -15,7 +15,9 @@ module SerialisationContract
   }.freeze
   DEBTOR_ACCOUNT = ACCOUNT.merge(
     initiating_party_identifier: %w[INITIATORMARKER <Id>INITIATORMARKER</Id>],
-    initiating_party_scheme: %w[SCHEMEMARKER <Prtry>SCHEMEMARKER</Prtry>]
+    initiating_party_scheme: %w[SCHEMEMARKER <Prtry>SCHEMEMARKER</Prtry>],
+    debtor_identifier: %w[DEBTORMARKER <Id>DEBTORMARKER</Id>],
+    debtor_identifier_scheme: %w[DEBTORSCHEME <Prtry>DEBTORSCHEME</Prtry>]
   ).freeze
   TRANSACTION = {
     agent_lei: [SEPA::TestData::LEI, "<LEI>#{SEPA::TestData::LEI}</LEI>"],
@@ -56,6 +58,7 @@ module SerialisationContract
   DIRECT_DEBIT = TRANSACTION.merge(
     local_instrument: %w[B2B <Cd>B2B</Cd>],
     mandate_date_of_signature: [Date.new(2020, 2, 29), '<DtOfSgntr>2020-02-29</DtOfSgntr>'],
+    electronic_signature: %w[SIGNATUREMARKER <ElctrncSgntr>SIGNATUREMARKER</ElctrncSgntr>],
     sequence_type: %w[RCUR <SeqTp>RCUR</SeqTp>],
     original_mandate_id: %w[OLDMANDATE <OrgnlMndtId>OLDMANDATE</OrgnlMndtId>],
     original_debtor_account: %w[NL08RABO0135742099 <IBAN>NL08RABO0135742099</IBAN>],
@@ -87,6 +90,7 @@ module SerialisationContract
   COMPANIONS = {
     initiation_source_provider: { initiation_source_name: 'Source' },
     initiating_party_scheme: { initiating_party_identifier: 'INITIATOR' },
+    debtor_identifier_scheme: { debtor_identifier: 'DEBTOR' },
     structured_remittance_reference_type: { structured_remittance_information: 'RF18539007547034' },
     structured_remittance_issuer: { structured_remittance_information: 'RF18539007547034' },
     credit_transfer_mandate_frequency: { credit_transfer_mandate_id: 'MANDATE' },
