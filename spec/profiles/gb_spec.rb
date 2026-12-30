@@ -9,8 +9,7 @@ RSpec.describe SEPA::Profiles::GB do
 
   describe 'GBP' do
     [{ service_level: nil }, { service_level: 'URGP' }, { service_level: 'SDVA' }, { service_level: 'NURG' },
-     { service_level: 'URNS' }, { service_level: nil, charge_bearer: 'SHAR' },
-     { service_level: nil, charge_bearer: 'DEBT' }, { service_level: nil, charge_bearer: 'CRED' },
+     { service_level: nil, charge_bearer: 'SHAR' }, { service_level: nil, charge_bearer: 'DEBT' }, { service_level: nil, charge_bearer: 'CRED' },
      { service_level: nil, amount: '1000000000.00' }].each do |attributes|
       it "accepts #{attributes}" do
         [described_class::SCT_03, described_class::SCT_09, described_class::SCT_13].each do |profile|
@@ -20,9 +19,9 @@ RSpec.describe SEPA::Profiles::GB do
     end
 
     it 'rejects the SEPA service level and unknown ones' do
-      %w[SEPA PRPT].each do |service_level|
+      %w[SEPA URNS].each do |service_level|
         expect { transfer(currency: 'GBP', service_level: service_level) }
-          .to raise_error(SEPA::ValidationError, /service_level "#{service_level}" is not allowed, expected nil or "URGP" or "SDVA" or "NURG" or "URNS"/)
+          .to raise_error(SEPA::ValidationError, /service_level "#{service_level}" is not allowed, expected nil or "URGP" or "SDVA" or "NURG"/)
       end
     end
 

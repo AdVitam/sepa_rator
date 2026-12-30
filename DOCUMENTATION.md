@@ -129,7 +129,7 @@ See also [Instructions for the banks](#instructions-for-the-banks) and [Regulato
 |---|---|
 | `mandate_id` | **Required**, max 35 characters |
 | `mandate_date_of_signature` | **Required**, not in the future |
-| `electronic_signature` | Reference of the validation of an electronic mandate, max 1025 characters, written as is. Required for an EPC e-mandate, not for a paper one: the gem does not know which one yours is |
+| `electronic_signature` | Reference of the validation of an electronic mandate, max 1025 characters, written as is. Required for an EPC e-mandate, forbidden for a paper one: the gem does not know which one yours is |
 | `local_instrument` | `CORE` (default) or `B2B`, the same for the whole message |
 | `sequence_type` | `OOFF` (default), `FRST`, `RCUR` or `FNAL` |
 | `creditor_account` | `SEPA::CreditorAccount` to use instead of the message account. When every transaction has one, the message account only names the sender: its `iban` and `bic` are not written, its `address`, `agent_lei` and `clearing_id` are refused, and in AT its `contact_details` |
@@ -285,7 +285,7 @@ What the gem leaves to you, because it depends on your bank or on your contract:
 | Netherlands | A payment reference (_betalingskenmerk_) takes `structured_remittance_issuer: 'CUR'` and its digits, without spaces |
 | Slovakia | Some banks require payment symbols in the reference (`/VS…/SS…/KS…`). It starts with a `/`, which is refused: use a [custom profile](#custom-profiles) without `Rules::References` |
 | Spain | `local_instrument: 'SDCL'` asks for a same-day transfer, if agreed with your bank. `initiating_party_identifier` is your NIF and suffix, 12 characters, unless agreed otherwise. An `RF…` reference takes `structured_remittance_issuer: 'ISO'` |
-| United Kingdom | In GBP, each bank selects the scheme in its own way: `service_level` `URGP`, `SDVA`, `NURG` or `URNS`, or `debtor_agent_instruction: '02'` for CHAPS at NatWest. Without either, the bank applies its default. Accounts need an IBAN, not a sort code |
+| United Kingdom | In GBP, `service_level` selects the scheme: `URGP` or `SDVA` for CHAPS, depending on the bank; `NURG` for a Faster Payment at Danske Bank, for Bacs at Nordea. HSBC requires one, others have a default. Accounts need an IBAN, not a sort code: this rules out Bacs and Faster Payments at HSBC, and domestic payments at NatWest and RBS |
 
 ## Remittance information
 
@@ -395,7 +395,7 @@ sct.add_transaction(
 | Profiles | Credit transfer | Direct debit |
 |---|---|---|
 | EPC, CFONB, DK, AT, ES, BE, old EPC schemas | `EUR`, service level `SEPA`, charge bearer `SLEV`, no instrument or `INST` (except in the old EPC schemas), up to 999,999,999.99. Also service level `SDVA` without instrument in AT `:v03`/`:v09`, and instrument `SDCL` in ES | `EUR`, `CORE` or `B2B`, charge bearer `SLEV`, no priority, up to 999,999,999.99 |
-| GB | The same in EUR; in GBP, service level `URGP`, `SDVA`, `NURG`, `URNS` or none, no instrument | The same |
+| GB | The same in EUR; in GBP, service level `URGP`, `SDVA`, `NURG` or none, no instrument | The same |
 | SPS | See [Switzerland](#switzerland) | The same |
 | ISO | None: only what the XSD checks | None. Also accepts `COR1` (deprecated) and, in `:v08`/`:v12`, the sequence type `RPRE` |
 

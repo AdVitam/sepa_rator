@@ -2,11 +2,11 @@
 
 module SEPA
   module Profiles
-    # United Kingdom: GBP (CHAPS, Faster Payments, Bacs) and SEPA (EUR) on the ISO XSDs.
+    # United Kingdom: GBP and SEPA (EUR) on the ISO XSDs.
     module GB
       GBP = {
         currency: %w[GBP],
-        service_level: [nil, 'URGP', 'SDVA', 'NURG', 'URNS'],
+        service_level: [nil, 'URGP', 'SDVA', 'NURG'],
         local_instrument: [nil],
         clearing_id: [nil]
       }.each_value(&:freeze).freeze
