@@ -61,7 +61,7 @@ require 'sepa_rator/message/credit_transfer'
 require 'sepa_rator/rules'
 
 # Profiles — loaded last, after message/transaction classes, stages and rules.
-# EPC, SPS and GB compose from ISO; CFONB, DK, AT, ES, and the SPS and GB direct debits from EPC.
+# EPC, SPS and GB compose from ISO; CFONB, DK, AT, ES, BE, and the SPS and GB direct debits from EPC.
 require 'sepa_rator/profiles/iso'
 require 'sepa_rator/profiles/epc'
 require 'sepa_rator/profiles/cfonb'
@@ -70,6 +70,7 @@ require 'sepa_rator/profiles/sps'
 require 'sepa_rator/profiles/gb'
 require 'sepa_rator/profiles/at'
 require 'sepa_rator/profiles/es'
+require 'sepa_rator/profiles/be'
 
 # Country defaults must load AFTER all variant profiles have been defined.
 require 'sepa_rator/profiles/country_defaults'

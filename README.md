@@ -105,6 +105,7 @@ SEPA::CreditTransfer.new(country: :fr, name: 'Acme SAS', iban: 'FR76300060000112
 | `:at` 🇦🇹 | `SEPA::Profiles::AT` | PSA |
 | `:ch` 🇨🇭 | `SEPA::Profiles::SPS` | Swiss Payment Standards, CHF and EUR |
 | `:es` 🇪🇸 | `SEPA::Profiles::ES` | AEB |
+| `:be` 🇧🇪 | `SEPA::Profiles::BE` | Febelfin |
 | `:gb` 🇬🇧 | `SEPA::Profiles::GB` | SEPA in EUR, domestic payments in GBP |
 
 A country outside the SEPA area raises `SEPA::UnknownCountryError`. What some countries ask for beyond their profile is in

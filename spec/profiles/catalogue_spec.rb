@@ -49,7 +49,7 @@ RSpec.describe SEPA::Profiles do
     case id
     when /\Aiso\.pain\.00[18]\.00[23]/, /gbic3/, /\Aat\.\w+\.0[23]/ then %i[unstructured]
     when /\Aiso\./ then address_kinds
-    when /\A(epc|cfonb|es|gb|sps\.sdd)\./ then %i[structured hybrid unstructured]
+    when /\A(epc|cfonb|es|be|gb|sps\.sdd)\./ then %i[structured hybrid unstructured]
     when /\Aat\.\w+\.0[89]/ then %i[structured]
     else %i[structured hybrid]
     end
@@ -91,7 +91,7 @@ RSpec.describe SEPA::Profiles do
     end
 
     { nil => 'epc', it: 'epc', gr: 'epc', bg: 'epc', me: 'epc', nl: 'epc', rs: 'epc', je: 'epc',
-      fr: 'cfonb', es: 'es', de: 'dk', at: 'at', ch: 'sps', gb: 'gb' }.each do |country, layer|
+      fr: 'cfonb', es: 'es', be: 'be', de: 'dk', at: 'at', ch: 'sps', gb: 'gb' }.each do |country, layer|
       it "resolves country: #{country.inspect} to the #{layer} profiles, :latest being v13 and v12" do
         expect(resolved(:credit_transfer, country)).to eq(["#{layer}.sct.13", "#{layer}.sct.03", "#{layer}.sct.09", "#{layer}.sct.13"])
         expect(resolved(:direct_debit, country)).to eq(["#{layer}.sdd.12", "#{layer}.sdd.02", "#{layer}.sdd.08", "#{layer}.sdd.12"])

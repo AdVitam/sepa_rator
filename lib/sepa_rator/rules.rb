@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'sepa_rator/rules/base'
+require 'sepa_rator/rules/belgian_reference'
 require 'sepa_rator/rules/bic_only'
 require 'sepa_rator/rules/payer_address'
 require 'sepa_rator/rules/payment'

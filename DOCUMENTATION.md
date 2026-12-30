@@ -193,7 +193,7 @@ Texts are converted to the characters the profile accepts:
 
 | Profiles | Kept as is |
 |---|---|
-| EPC, CFONB, ES, GB, SPS direct debits, old EPC schemas | `a-z A-Z 0-9 / - ? : ( ) . , ' +` and space |
+| EPC, CFONB, ES, BE, GB, SPS direct debits, old EPC schemas | `a-z A-Z 0-9 / - ? : ( ) . , ' +` and space |
 | DK | The same, plus `Ä Ö Ü ä ö ü ß & * $ %` |
 | AT | The same as EPC, plus umlauts, `ß & € @ _` and most ASCII punctuation |
 | SPS credit transfers | ASCII, accented Latin letters and `€` |
@@ -273,7 +273,6 @@ What the gem leaves to you, because it depends on your bank or on your contract:
 | Country | Note |
 |---|---|
 | Austria | `debtor_agent_instruction: 'VoPOptIn'` or `'VoPOptOut'` chooses the verification of payee in `:v09`, if agreed with your bank. PSA ignores the addresses of `:v03` and `:v02` |
-| Belgium | A structured communication (OGM-VCS) takes `structured_remittance_issuer: 'BBA'` and its 12 digits, without `+` nor `/`. In a `:v08` direct debit, a structured reference needs an issuer, `BBA` or `ISO` |
 | Croatia | The national format (`scthr:` and `sddhr:` namespaces) is not written: ask your bank whether it takes the ISO one |
 | France | One `regulatory_reportings` entry at most per transfer |
 | Italy | The CBI format is not written: only some banks take the ISO one |
@@ -292,6 +291,18 @@ Either a free text, `remittance_information`, or a structured block:
 | `structured_remittance_reference_type` | `SCOR` (default), another ISO code (`RADM`, `RPIN`, `FXDR`, `DISP`, `PUOR`) or a proprietary type such as `QRR`, in uppercase |
 | `structured_remittance_issuer` | Issuer of the reference, max 35 characters |
 | `additional_remittance_information` | Array of up to 3 texts of 140 characters |
+
+With `:be`, a structured communication (OGM-VCS) takes the issuer `BBA` and its 12 digits, without `+` nor `/`; its check
+digits are verified. In a `:v08`/`:v12` direct debit, a structured reference needs an issuer, `BBA` or `ISO`.
+
+```ruby
+sct = SEPA::CreditTransfer.new(country: :be, name: 'Acme SA', iban: 'BE68539007547034')
+sct.add_transaction(
+  name: 'Creditor NV', iban: 'BE71096123456769', amount: 10,
+  structured_remittance_information: '010806817183', # +++010/8068/17183+++
+  structured_remittance_issuer: 'BBA'
+)
+```
 
 ## Mandate amendments
 
@@ -377,7 +388,7 @@ sct.add_transaction(
 
 | Profiles | Credit transfer | Direct debit |
 |---|---|---|
-| EPC, CFONB, DK, AT, ES, old EPC schemas | `EUR`, service level `SEPA`, charge bearer `SLEV`, no instrument or `INST` (except in the old EPC schemas), up to 999,999,999.99 | `EUR`, `CORE` or `B2B`, charge bearer `SLEV`, no priority, up to 999,999,999.99 |
+| EPC, CFONB, DK, AT, ES, BE, old EPC schemas | `EUR`, service level `SEPA`, charge bearer `SLEV`, no instrument or `INST` (except in the old EPC schemas), up to 999,999,999.99 | `EUR`, `CORE` or `B2B`, charge bearer `SLEV`, no priority, up to 999,999,999.99 |
 | GB | The same in EUR; in GBP, service level `URGP` or none, no instrument | The same |
 | SPS | See [Switzerland](#switzerland) | The same |
 | ISO | None: only what the XSD checks | None. Also accepts `COR1` (deprecated) and, in `:v08`/`:v12`, the sequence type `RPRE` |
@@ -467,7 +478,7 @@ end
 A validator is any object that answers `validate(record, profile)` and refuses a record by raising
 `SEPA::ValidationError` or by adding to `record.errors`. It is called by `add_transaction` with the transaction, frozen,
 then by `valid?` and `to_xml` with the message. `SEPA::Rules` holds the ones of the gem: `Payment`, `PostalAddress`,
-`PayerAddress`, `References`, `BicOnly`, `SingleInitiatingParty`, `SingleLocalInstrument`, `Swiss`, and the EPC sets
+`PayerAddress`, `References`, `BicOnly`, `SingleInitiatingParty`, `SingleLocalInstrument`, `Swiss`, `BelgianReference`, and the EPC sets
 `SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`, `SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
 
 ```ruby
@@ -532,6 +543,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | References and identifiers with a leading, trailing or double `/` are refused, `message_identification`, `initiating_party_identifier` and mandate references included | Rename them. If your bank accepts them in mandates already signed, use a [custom profile](#custom-profiles) without `Rules::References` |
 | Without the [payer's address](#addresses), a direct debit is refused when one of the two banks is outside the EEA, and so is a credit transfer with `:fr` and `:es` | Set `debtor_address`, or the `address` of your account |
 | `:es` refuses instant and ordinary transfers in one message | Write one file each |
+| `:be` refuses an invalid `BBA` reference and, in a direct debit, a [structured reference](#remittance-information) without the issuer `BBA` or `ISO` | Pass the 12 digits, and `structured_remittance_issuer` |
 | `SEPA::Profiles::NL` is gone: it added a rule no Dutch guide has | Use `country: :nl`, or `SEPA::Profiles::EPC` |
 | `ChrgBr` defaults to `SLEV` with the `SEPA` service level only, no longer with `URGP` | Pass `charge_bearer`, if your bank wants it |
 | Structured and hybrid addresses need a town, a country alone is refused | Set `town_name`, or `address_line1` where only the [unstructured form](#addresses) is accepted |

@@ -12,6 +12,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 - Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland; DK and ES profiles refuse to mix them with ordinary transfers in one message
 - Spain (ES) profiles with the AEB guidelines (`country: :es`)
+- Belgium (BE) profiles with the Febelfin guidelines (`country: :be`)
 - `clearing_id` (`ClrSysMmbId`) in ISO profiles and SPS credit transfers; SPS requires a CH or LI IBAN, and reads the debtor's from it when there is no BIC
 - SPS rules (guide 2026): QR-IBAN with a checked `QRR` reference, checked creditor references, SEPA and domestic payments, instant payments in CHF
 - Greek, Bulgarian and typographic characters are transliterated instead of lost
@@ -28,6 +29,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: unknown visible characters become `.` instead of being removed
 - **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles, mandate references included
 - **BREAKING**: the payer's address is required when a bank is outside the EEA, in SEPA direct debits and in CFONB and ES credit transfers
+- **BREAKING**: `:be` refuses an invalid `BBA` reference and, in `:v08`/`:v12` direct debits, a structured reference without the issuer `BBA` or `ISO`
 - **BREAKING**: `ChrgBr` defaults to `SLEV` with the `SEPA` service level only
 - **BREAKING**: structured and hybrid addresses require a town, and an address needs more than a country
 - **BREAKING**: `message_identification` refuses `|`, `creation_date_time` requires a full ISO 8601 date and time
