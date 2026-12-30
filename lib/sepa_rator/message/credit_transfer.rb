@@ -31,7 +31,7 @@ module SEPA
         local_instrument: transaction.local_instrument,
         category_purpose: transaction.category_purpose,
         instruction_priority: transaction.instruction_priority,
-        charge_bearer: transaction.charge_bearer || ('SLEV' if transaction.service_level),
+        charge_bearer: transaction.charge_bearer || ('SLEV' if transaction.service_level == 'SEPA'),
         debtor_agent_instruction: transaction.debtor_agent_instruction
       )
     end

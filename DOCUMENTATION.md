@@ -10,6 +10,7 @@ Installation, first examples and the choice of a profile (`country:`, `version:`
 - [Characters](#characters)
 - [Instant credit transfers](#instant-credit-transfers)
 - [Switzerland](#switzerland)
+- [Notes by country](#notes-by-country)
 - [Remittance information](#remittance-information)
 - [Mandate amendments](#mandate-amendments)
 - [Contact details](#contact-details)
@@ -102,7 +103,7 @@ modified.
 | `remittance_information` | Max 140 characters, see [Remittance information](#remittance-information) |
 | `purpose_code` | Purpose of the transaction, max 4 characters (`SALA`, `PENS`, `SUPP`, …) |
 | `instruction_priority` | `HIGH` or `NORM`, not in SEPA direct debits |
-| `charge_bearer` | `SLEV`, `SHAR`, `DEBT` or `CRED`. Default: `SLEV`, or nothing for a credit transfer without service level |
+| `charge_bearer` | `SLEV`, `SHAR`, `DEBT` or `CRED`. Default: `SLEV`, or nothing for a credit transfer whose service level is not `SEPA` |
 | `ultimate_debtor_name`, `ultimate_creditor_name` | When it is not the account holder, max 70 characters |
 
 A date is a `Date`, `Time`, `DateTime` or `'YYYY-MM-DD'` string. Bank holidays are not checked.
@@ -153,10 +154,18 @@ sdd.add_transaction(
 |---|---|---|
 | Structured | `town_name`, plus any other field | All |
 | Hybrid | `town_name`, plus any other field and up to 2 address lines | All except `:at` in `:v09`/`:v08` |
-| Unstructured | `address_line1`, `address_line2` only | `:fr`, `:ch` direct debits and the countries on the generic EPC profile |
+| Unstructured | `address_line1`, `address_line2` only | All except `:de`, `:at` and `:ch` credit transfers |
 
 Exception: `:de` and `:at` in `:v03`/`:v02` and the old EPC schemas (`pain.001.002/003.03`, `pain.008.002/003.02`) only
 take the unstructured form. The raw ISO profiles have no rule of their own.
+
+The payer's address is required when one of the two banks is outside the EEA: IBAN in `AD`, `AL`, `CH`, `GB`, `GI`, `MC`,
+`MD`, `ME`, `MK`, `RS`, `SM` or `VA`, except when both are in France or Monaco.
+
+| Payment | Address | Refused without it |
+|---|---|---|
+| Direct debit | `debtor_address` | In every SEPA profile (EPC guide) |
+| Credit transfer | `address` of the account | With `:fr` and `:es` (CFONB and AEB guides). Elsewhere, your bank may ask for it |
 
 The EPC has postponed the end of unstructured addresses without a new date, but a bank can refuse them earlier: in France,
 the CFONB had announced their end for 15 November 2026. Prefer the other forms.
@@ -184,7 +193,7 @@ Texts are converted to the characters the profile accepts:
 
 | Profiles | Kept as is |
 |---|---|
-| EPC, CFONB, NL, GB, SPS direct debits, old EPC schemas | `a-z A-Z 0-9 / - ? : ( ) . , ' +` and space |
+| EPC, CFONB, ES, GB, SPS direct debits, old EPC schemas | `a-z A-Z 0-9 / - ? : ( ) . , ' +` and space |
 | DK | The same, plus `Ä Ö Ü ä ö ü ß & * $ %` |
 | AT | The same as EPC, plus umlauts, `ß & € @ _` and most ASCII punctuation |
 | SPS credit transfers | ASCII, accented Latin letters and `€` |
@@ -210,8 +219,8 @@ sct.profile.features.charset.text('Müller & Söhne')[0, 70] # => "Muller + Sohn
 ## Instant credit transfers
 
 `local_instrument: 'INST'` asks for an instant transfer, in every profile except the old EPC schemas.
-`category_purpose: 'INST'` does not. With `:de`, a message cannot mix instant and ordinary transfers: the DK guide asks for
-one file each. Elsewhere, ask your bank.
+`category_purpose: 'INST'` does not. With `:de` and `:es`, a message cannot mix instant and ordinary transfers: the DK and
+AEB guides ask for one file each. Elsewhere, ask your bank.
 
 ```ruby
 sct = SEPA::CreditTransfer.new(name: 'Acme Ltd', iban: 'FR7630006000011234567890189')
@@ -256,6 +265,22 @@ sct.add_transaction(
   structured_remittance_information: 'RF18539007547034'
 )
 ```
+
+## Notes by country
+
+What the gem leaves to you, because it depends on your bank or on your contract:
+
+| Country | Note |
+|---|---|
+| Austria | `debtor_agent_instruction: 'VoPOptIn'` or `'VoPOptOut'` chooses the verification of payee in `:v09`, if agreed with your bank. PSA ignores the addresses of `:v03` and `:v02` |
+| Belgium | A structured communication (OGM-VCS) takes `structured_remittance_issuer: 'BBA'` and its 12 digits, without `+` nor `/`. In a `:v08` direct debit, a structured reference needs an issuer, `BBA` or `ISO` |
+| Croatia | The national format (`scthr:` and `sddhr:` namespaces) is not written: ask your bank whether it takes the ISO one |
+| France | One `regulatory_reportings` entry at most per transfer |
+| Italy | The CBI format is not written: only some banks take the ISO one |
+| Monaco | Use `country: :fr`: the CFONB guide covers it |
+| Netherlands | A payment reference (_betalingskenmerk_) takes `structured_remittance_issuer: 'CUR'` and its digits, without spaces |
+| Spain | `initiating_party_identifier` is your NIF and suffix, 12 characters, unless agreed otherwise. An `RF…` reference takes `structured_remittance_issuer: 'ISO'` |
+| United Kingdom | In GBP, each bank selects CHAPS in its own way: `service_level: 'URGP'` for some, `debtor_agent_instruction: '02'` for NatWest. Without either, expect a Faster Payment. Accounts need an IBAN, not a sort code |
 
 ## Remittance information
 
@@ -352,10 +377,12 @@ sct.add_transaction(
 
 | Profiles | Credit transfer | Direct debit |
 |---|---|---|
-| EPC, CFONB, DK, AT, NL, old EPC schemas | `EUR`, service level `SEPA`, charge bearer `SLEV`, no instrument or `INST` (except in the old EPC schemas), up to 999,999,999.99 | `EUR`, `CORE` or `B2B`, charge bearer `SLEV`, no priority, up to 999,999,999.99 |
-| GB | The same in EUR; in GBP (CHAPS), service level `URGP` or none, no instrument | The same |
+| EPC, CFONB, DK, AT, ES, old EPC schemas | `EUR`, service level `SEPA`, charge bearer `SLEV`, no instrument or `INST` (except in the old EPC schemas), up to 999,999,999.99 | `EUR`, `CORE` or `B2B`, charge bearer `SLEV`, no priority, up to 999,999,999.99 |
+| GB | The same in EUR; in GBP, service level `URGP` or none, no instrument | The same |
 | SPS | See [Switzerland](#switzerland) | The same |
 | ISO | None: only what the XSD checks | None. Also accepts `COR1` (deprecated) and, in `:v08`/`:v12`, the sequence type `RPRE` |
+
+The payer's address can also be [required](#addresses).
 
 `message_identification`, `reference`, `instruction`, the mandate references and the identifiers of an account cannot
 start or end with `/`, nor contain `//` (EPC230-15), except in the ISO profiles.
@@ -407,7 +434,7 @@ A broken rule names the profile, the field and the values it expects:
 begin
   sct.add_transaction(name: 'Creditor AG', iban: 'DE37112589611964645802', amount: 10, currency: 'CHF')
 rescue SEPA::ValidationError => e
-  e.message # => "[epc.sct.09] currency \"CHF\" is not allowed, expected \"EUR\""
+  e.message # => "[epc.sct.13] currency \"CHF\" is not allowed, expected \"EUR\""
 end
 ```
 
@@ -421,6 +448,7 @@ more, except these references, and `validation_errors` hides nothing. Both can h
 think twice before you log them.
 
 ```ruby
+sct = SEPA::CreditTransfer.new(version: :v09, name: 'Acme Ltd', iban: 'FR7630006000011234567890189')
 sct.add_transaction(
   name: 'Creditor AG', iban: 'DE37112589611964645802', amount: 10, reference: 'INV-124',
   creditor_address: SEPA::Address.new(town_name: 'A town name longer than 35 characters', country_code: 'DE')
@@ -439,8 +467,8 @@ end
 A validator is any object that answers `validate(record, profile)` and refuses a record by raising
 `SEPA::ValidationError` or by adding to `record.errors`. It is called by `add_transaction` with the transaction, frozen,
 then by `valid?` and `to_xml` with the message. `SEPA::Rules` holds the ones of the gem: `Payment`, `PostalAddress`,
-`References`, `BicOnly`, `SingleInitiatingParty`, `SingleLocalInstrument`, `Swiss`, and the EPC sets `SEPA_TRANSFER`,
-`SEPA_TRANSFER_WITH_TOWN`, `SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
+`PayerAddress`, `References`, `BicOnly`, `SingleInitiatingParty`, `SingleLocalInstrument`, `Swiss`, and the EPC sets
+`SEPA_TRANSFER`, `SEPA_TRANSFER_WITH_TOWN`, `SEPA_COLLECTION` and `SEPA_COLLECTION_WITH_TOWN`.
 
 ```ruby
 class ReferenceRequired
@@ -454,7 +482,7 @@ end
 MY_BANK = SEPA::Profiles::CFONB::SCT_09.with(
   id: 'my_bank.sct.09',
   features: { charset: SEPA::Charset::SPS },
-  validators: [*SEPA::Rules::SEPA_TRANSFER_WITH_TOWN, ReferenceRequired.new]
+  validators: [*SEPA::Profiles::CFONB::SCT_09.validators, ReferenceRequired.new]
 )
 
 SEPA::CreditTransfer.new(profile: MY_BANK, name: 'Société Générale', iban: 'FR7630006000011234567890189')
@@ -493,9 +521,6 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | Change in 3.0 | What to do |
 |---|---|
 | Ruby 3.3 and Nokogiri 1.17 are required | Upgrade them |
-| `:latest` is `:v09`/`:v08` instead of `:v13`/`:v12`. These schemas have shorter fields: `street_name` 70 characters, `town_name`, `town_location_name`, `district_name` and `building_name` 35, instead of 140, and `initiating_party_identifier` 35 instead of 256 | Shorten them, or pass `version: :v13` or `:v12` |
-| For the same reason, `:latest` refuses `care_of`, `unit_number`, `url_address`, `initiation_source_*`, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code`, `type_proprietary`, `preferred_method: 'ONLI'` and any code of `instructions_for_creditor_agent` other than `CHQB`, `HOLD`, `PHOB` and `TELB` | Drop them, or pass `version: :v13` or `:v12` |
-| `:de`, `:at` and `:ch` (credit transfers) without `version:` are now checked against a national XSD, which refuses fields that passed, such as contact details, `agent_lei` or `uetr` | Add the [companion gem](README.md#installation) and check the [fields](#fields-by-version-and-profile) you use, or pass `version: :v13` or `:v12` |
 | `requested_date` defaults to today or tomorrow instead of 1999-01-01, now refused | Drop 1999-01-01, pass a real date or none |
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
 | A transaction is frozen once added, and so are `transactions` and `grouped_transactions` | Set everything in `add_transaction` |
@@ -505,6 +530,10 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | A blank text counts as `nil`: a blank `remittance_information` is left out of the file instead of being refused | Check it before, if it is required |
 | `original_creditor_account` with an IBAN, a BIC or a LEI, which were ignored, is refused | Keep the former name and identifier |
 | References and identifiers with a leading, trailing or double `/` are refused, `message_identification`, `initiating_party_identifier` and mandate references included | Rename them. If your bank accepts them in mandates already signed, use a [custom profile](#custom-profiles) without `Rules::References` |
+| Without the [payer's address](#addresses), a direct debit is refused when one of the two banks is outside the EEA, and so is a credit transfer with `:fr` and `:es` | Set `debtor_address`, or the `address` of your account |
+| `:es` refuses instant and ordinary transfers in one message | Write one file each |
+| `SEPA::Profiles::NL` is gone: it added a rule no Dutch guide has | Use `country: :nl`, or `SEPA::Profiles::EPC` |
+| `ChrgBr` defaults to `SLEV` with the `SEPA` service level only, no longer with `URGP` | Pass `charge_bearer`, if your bank wants it |
 | Structured and hybrid addresses need a town, a country alone is refused | Set `town_name`, or `address_line1` where only the [unstructured form](#addresses) is accepted |
 | `\|` is refused in `message_identification`, `creation_date_time` must be a full ISO 8601 date and time | Pass a `Time` |
 | `initiation_source_provider` alone is refused | Set `initiation_source_name` too |

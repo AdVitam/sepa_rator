@@ -15,7 +15,7 @@ RSpec.describe SEPA::CreditTransfer do
     it 'defaults to the generic EPC SCT profile when no profile/country is given' do
       sct = SEPA::CreditTransfer.new(name: SEPA::TestData::DEBTOR_NAME, iban: SEPA::TestData::DEBTOR_IBAN,
                                      bic: SEPA::TestData::DEBTOR_BIC)
-      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_09)
+      expect(sct.profile).to equal(SEPA::Profiles::EPC::SCT_13)
     end
 
     it 'rejects a DirectDebit profile' do

@@ -17,7 +17,7 @@ RSpec.describe SEPA::Rules do
     end
   end
 
-  %w[epc.sct.09 cfonb.sct.09 nl.sct.09 dk.sct.09.gbic5 at.sct.09 epc.sct.03 iso.pain.001.003.03].each do |id|
+  %w[epc.sct.09 cfonb.sct.09 es.sct.09 dk.sct.09.gbic5 at.sct.09 epc.sct.03 iso.pain.001.003.03].each do |id|
     describe "SEPA credit transfer in #{id}" do
       let(:profile) { SEPA::ProfileRegistry[id] }
 
@@ -35,7 +35,7 @@ RSpec.describe SEPA::Rules do
     end
   end
 
-  %w[epc.sdd.08 cfonb.sdd.08 nl.sdd.08 dk.sdd.08.gbic5 at.sdd.08 sps.sdd.08 gb.sdd.08 iso.pain.008.003.02].each do |id|
+  %w[epc.sdd.08 cfonb.sdd.08 es.sdd.08 dk.sdd.08.gbic5 at.sdd.08 sps.sdd.08 gb.sdd.08 iso.pain.008.003.02].each do |id|
     describe "SEPA direct debit in #{id}" do
       let(:profile) { SEPA::ProfileRegistry[id] }
 
@@ -52,17 +52,19 @@ RSpec.describe SEPA::Rules do
     end
   end
 
-  it 'refuses to mix instant and ordinary transfers in DK only' do
+  it 'refuses to mix instant and ordinary transfers in DK and ES only' do
     message = lambda do |profile, instruments|
       build_ct(profile) { |sct| instruments.each { |instrument| sct.add_transaction(credit_transfer_transaction(local_instrument: instrument)) } }
     end
 
     homogeneous = [[nil, nil], %w[INST INST]]
-    SEPA::Profiles::DK.constants.grep(/\ASCT_/).map { |name| SEPA::Profiles::DK.const_get(name) }.each do |profile|
+    profiles = [SEPA::Profiles::DK, SEPA::Profiles::ES].flat_map { |layer| layer.constants.grep(/\ASCT_/).map { |name| layer.const_get(name) } }
+    expect(profiles.size).to eq(6)
+    profiles.each do |profile|
       expect { message.call(profile, [nil, 'INST']).to_xml }.to raise_error(SEPA::ValidationError, /\[#{profile.id}\] instant and ordinary transfers must not be mixed/)
       homogeneous.each { |instruments| expect(message.call(profile, instruments).to_xml).to validate_against(profile.xsd_path) }
     end
-    [SEPA::Profiles::EPC::SCT_09, SEPA::Profiles::NL::SCT_09].each do |profile|
+    [SEPA::Profiles::EPC::SCT_09, SEPA::Profiles::CFONB::SCT_09].each do |profile|
       expect(message.call(profile, [nil, 'INST']).to_xml.scan('<PmtInf>').size).to eq(2)
     end
   end
@@ -232,6 +234,63 @@ RSpec.describe SEPA::Rules do
     it 'accepts a slash inside a reference, and anything in a creditor reference' do
       expect { transfer(profile, reference: 'A/B', remittance_information: nil, structured_remittance_information: 'A//B') }.not_to raise_error
       expect { collect(SEPA::Profiles::EPC::SDD_08, mandate_id: 'M/1') }.not_to raise_error
+    end
+  end
+
+  describe SEPA::Rules::PayerAddress do
+    let(:address) { SEPA::Address.new(country_code: 'FR', address_line1: '1 rue de Rivoli') }
+
+    let(:ibans) do
+      { 'FR' => 'FR7630006000011234567890189', 'DE' => 'DE21500500009876543210', 'MC' => 'MC5811222000010123456789030',
+        'CH' => 'CH9300762011623852957', 'GB' => 'GB29NWBK60161331926819', 'LI' => 'LI21088100002324013AA' }
+    end
+
+    payments = { %w[FR DE] => false, %w[LI DE] => false, %w[FR MC] => false, %w[MC FR] => false, %w[MC MC] => false,
+                 %w[FR CH] => true, %w[CH DE] => true, %w[GB GB] => true, %w[MC DE] => true, %w[DE MC] => true, %w[LI CH] => true }
+
+    def debit(profile, own, other, attributes = {})
+      build_dd(profile, iban: own, bic: nil) { |m| m.add_transaction(direct_debit_transaction(iban: other, bic: nil, **attributes)) }
+    end
+
+    def credit(profile, own, other, account = {})
+      build_ct(profile, iban: own, bic: nil, **account) { |m| m.add_transaction(credit_transfer_transaction(iban: other, bic: nil)) }
+    end
+
+    payments.each do |(own, other), required|
+      it "#{required ? 'requires' : 'does not require'} the address of the payer between #{own} and #{other}" do
+        messages = { debtor_address: debit(SEPA::Profiles::EPC::SDD_08, *ibans.values_at(own, other)),
+                     'account.address': credit(SEPA::Profiles::CFONB::SCT_09, *ibans.values_at(own, other)) }
+
+        messages.each do |field, message|
+          expect(message.valid?).to be(!required)
+          expect(message.errors[:base]).to eq(required ? ["[#{message.profile.id}] #{field} is required: a bank of transaction 1 is outside the EEA"] : [])
+        end
+      end
+    end
+
+    it 'accepts the payment once the payer has an address' do
+      expect(debit(SEPA::Profiles::EPC::SDD_08, *ibans.values_at('FR', 'CH'), debtor_address: address).to_xml).to have_xml('//Dbtr/PstlAdr/Ctry', 'FR')
+      expect(credit(SEPA::Profiles::CFONB::SCT_09, *ibans.values_at('FR', 'CH'), address: address).to_xml).to have_xml('//Dbtr/PstlAdr/Ctry', 'FR')
+    end
+
+    it 'names the transaction, and reads the account that receives the money' do
+      swiss = SEPA::CreditorAccount.new(name: 'Other', iban: ibans['CH'], creditor_identifier: SEPA::TestData::CREDITOR_IDENTIFIER)
+      sdd = build_dd(SEPA::Profiles::EPC::SDD_08) do |message|
+        message.add_transaction(direct_debit_transaction)
+        message.add_transaction(direct_debit_transaction(creditor_account: swiss))
+      end
+
+      expect { sdd.to_xml }.to raise_error(SEPA::ValidationError, /debtor_address is required: a bank of transaction 2 is outside the EEA/)
+    end
+
+    it 'applies to every SEPA direct debit, and to the credit transfers of the guides that ask for it' do
+      profiles = SEPA::ProfileRegistry.all.reject { |profile| profile.id.start_with?('iso.pain.001.001', 'iso.pain.008.001') }
+      refusing = profiles.reject do |profile|
+        message = profile.family == :direct_debit ? debit(profile, *ibans.values_at('CH', 'CH')) : credit(profile, *ibans.values_at('DE', 'CH'))
+        message.valid?
+      end
+
+      expect(refusing.map(&:id)).to match_array(profiles.map(&:id).grep(/\.sdd\.|pain\.008|\A(cfonb|es)\./))
     end
   end
 

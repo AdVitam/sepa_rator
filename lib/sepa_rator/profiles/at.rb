@@ -2,8 +2,7 @@
 
 module SEPA
   module Profiles
-    # Vendored PSA XSDs keep the ISO namespace banks require, not STUZZA's, and drop
-    # XSD 1.1 asserts libxml2 cannot load. v13/v12 have no PSA subset: plain ISO.
+    # The PSA XSDs, without the XSD 1.1 asserts libxml2 cannot load. v13/v12 have no PSA subset: plain ISO.
     module AT
       ISO_FEATURES = { charset: Charset::AT }.freeze
       PSA_FEATURES = { charset: Charset::AT, exclusive_initiating_party: true }.freeze

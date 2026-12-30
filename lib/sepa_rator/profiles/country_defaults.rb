@@ -12,10 +12,9 @@ module SEPA
         gg gi im je
       ].freeze
 
-      LAYERS = { nil => EPC, fr: CFONB, de: DK, ch: SPS, at: AT, gb: GB, nl: NL }.freeze
+      LAYERS = { nil => EPC, fr: CFONB, de: DK, ch: SPS, at: AT, gb: GB, es: ES }.freeze
 
-      # Versions in force in the EPC and national guidelines.
-      LATEST = { credit_transfer: :v09, direct_debit: :v08 }.freeze
+      LATEST = { credit_transfer: :v13, direct_debit: :v12 }.freeze
 
       ProfileRegistry.register_countries(*SEPA_COUNTRIES)
 

@@ -10,7 +10,8 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 ### Added
 
-- Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland; DK profiles refuse to mix them with ordinary transfers in one message
+- Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland; DK and ES profiles refuse to mix them with ordinary transfers in one message
+- Spain (ES) profiles with the AEB guidelines (`country: :es`)
 - `clearing_id` (`ClrSysMmbId`) in ISO profiles and SPS credit transfers; SPS requires a CH or LI IBAN, and reads the debtor's from it when there is no BIC
 - SPS rules (guide 2026): QR-IBAN with a checked `QRR` reference, checked creditor references, SEPA and domestic payments, instant payments in CHF
 - Greek, Bulgarian and typographic characters are transliterated instead of lost
@@ -23,11 +24,11 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 ### Changed
 
 - **BREAKING**: Ruby 3.3 and Nokogiri 1.17 are the minimum versions; companion gems require `sepa_rator ~> 3.0`
-- **BREAKING**: `:latest` is `:v09` for credit transfers and `:v08` for direct debits; `:v13` and `:v12` must be asked for
-- **BREAKING**: `:de`, `:at` and `:ch` (credit transfers) without `version:` need their companion gem
 - **BREAKING**: `requested_date` defaults to today (credit transfer) or tomorrow (direct debit); 1999-01-01 is refused
 - **BREAKING**: unknown visible characters become `.` instead of being removed
 - **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles, mandate references included
+- **BREAKING**: the payer's address is required when a bank is outside the EEA, in SEPA direct debits and in CFONB and ES credit transfers
+- **BREAKING**: `ChrgBr` defaults to `SLEV` with the `SEPA` service level only
 - **BREAKING**: structured and hybrid addresses require a town, and an address needs more than a country
 - **BREAKING**: `message_identification` refuses `|`, `creation_date_time` requires a full ISO 8601 date and time
 - **BREAKING**: values that were ignored are refused: `initiation_source_provider` without a name, a reference type or issuer without reference, unknown keys in nested hashes, account fields of `original_creditor_account`
@@ -59,6 +60,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 ### Removed
 
+- **BREAKING**: `SEPA::Profiles::NL`, `country: :nl` uses the generic EPC profiles
 - **BREAKING**: profile `capabilities`, `supports?`, `accepts?`, `accept_transaction`, `extras`, `aliases:`, `ProfileFeatures#merge` and `#[]`, `Builders::Context#group`, the `family:` argument of `set_country_default` and the `min_amount`, `requires_bic`, `instr_for_cdtr_agt_code_type` and address features; the XSD and `SEPA::Rules` replace them
 - **BREAKING**: `SEPA::BICValidator::V03_REGEX` and `V09_REGEX`, replaced by `REGEX`
 - **BREAKING**: builders duplicated between credit transfers and direct debits, replaced by `SEPA::Builders::GroupHeader` and `SEPA::Builders::Transaction`
@@ -70,7 +72,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
 - `QRR` and other proprietary reference types are written in `Prtry`
 - Large amounts are written exactly instead of being rounded through a float
-- CFONB profiles accept addresses made of address lines only
+- CFONB, GB and NL accept addresses made of address lines only
 - SPS credit transfers without a debtor BIC are valid
 - Your bank, or the debtor's in a direct debit, is also written as `NOTPROVIDED` when only its LEI is known, as the EPC requires
 - Umlauts in decomposed Unicode are kept where the profile allows them
