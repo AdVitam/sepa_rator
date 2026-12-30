@@ -25,7 +25,8 @@ Installation, first examples and the choice of a profile (`country:`, `version:`
 
 A blank text counts as `nil`, but a blank code, reference or date is refused: leaving it out could change the payment.
 Only what the README and this page describe is public: anything else can change in any version.
-Lengths below are the widest ones: an older schema can be stricter, and the XSD has the last word in `to_xml`.
+Lengths below are the widest ones: an older schema can be stricter, and the XSD has the last word in `to_xml`. It is the
+only one to check those of addresses, contact details, instructions for the creditor's bank and regulatory reports.
 
 ## Message
 
@@ -338,7 +339,7 @@ For your account (`contact_details`) and the other party (`creditor_contact_deta
 |---|---|
 | `name_prefix` | `DOCT`, `MADM`, `MISS`, `MIST`, or `MIKS` from `:v09`/`:v08` |
 | `name` | 140 |
-| `phone_number`, `mobile_number`, `fax_number` | 30, as `+33-123456789` |
+| `phone_number`, `mobile_number`, `fax_number` | 30 after the prefix, as `+33-123456789` |
 | `email_address` | 2048, 256 in `:v13`/`:v12` |
 | `email_purpose`, `job_title`, `responsibility` | 35, from `:v09`/`:v08` |
 | `department` | 70, from `:v09`/`:v08` |
@@ -542,7 +543,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
 | A transaction is frozen once added, and so are `transactions` and `grouped_transactions` | Set everything in `add_transaction` |
 | The account is checked against the profile in `to_xml`, no longer in `new` | Rescue `SEPA::ValidationError` there |
-| What the schema refuses (a field it lacks, an address form it does not take, a missing BIC in the old EPC schemas) fails in `to_xml`, not in `add_transaction` | Rescue `SEPA::SchemaValidationError` too, or `SEPA::Error` |
+| What the schema refuses (a field it lacks, an address form it does not take, a missing BIC in the old EPC schemas, a wrong length or code in an address, a contact, an instruction for the creditor's bank or a regulatory report) fails in `to_xml`, not in `add_transaction` | Rescue `SEPA::SchemaValidationError` too, or `SEPA::Error` |
 | `service_level: nil` is kept in EUR, no longer replaced by `SEPA`, and refused by the SEPA profiles | Omit it, or pass `SEPA` |
 | A blank text counts as `nil`: a blank `remittance_information` is left out of the file instead of being refused | Check it before, if it is required |
 | `original_creditor_account` with an IBAN, a BIC or a LEI, which were ignored, is refused | Keep the former name and identifier |

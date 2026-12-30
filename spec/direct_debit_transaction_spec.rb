@@ -94,7 +94,7 @@ RSpec.describe SEPA::DirectDebitTransaction do
                                           contact_details: SEPA::ContactDetails.new(other_contacts: [{ channel_type: 'CHAT', foo: 1 }]))
 
       expect(SEPA::DirectDebitTransaction.new(original_creditor_account: account).errors_on(:original_creditor_account))
-        .to contain_exactly(/Country code is invalid/, /unknown keys: foo/)
+        .to contain_exactly(/Country code can't be blank/, /unknown keys: foo/)
     end
   end
 
@@ -261,7 +261,7 @@ RSpec.describe SEPA::DirectDebitTransaction do
       txn = SEPA::DirectDebitTransaction.new(
         name: 'Test GmbH', iban: 'DE21500500009876543210', bic: SEPA::TestData::DD_TX_ALT_BIC,
         amount: 39.99, mandate_id: 'K-02-2011-12345', mandate_date_of_signature: Date.new(2011, 1, 25),
-        debtor_contact_details: SEPA::ContactDetails.new(name_prefix: 'INVALID')
+        debtor_contact_details: SEPA::ContactDetails.new(other_contacts: 'INVALID')
       )
       expect(txn.errors_on(:debtor_contact_details)).not_to be_empty
     end

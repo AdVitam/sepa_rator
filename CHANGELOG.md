@@ -41,6 +41,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: transactions are frozen by `add_transaction`, `transactions` and `grouped_transactions` are frozen collections, texts are frozen strings
 - **BREAKING**: a text the character set empties, or leaves without any of its letters and digits, is refused
 - **BREAKING**: a field missing from the schema raises `SEPA::SchemaValidationError` in `to_xml`, no longer `SEPA::ValidationError`
+- **BREAKING**: so does a wrong length or code in an address, contact details, `regulatory_reportings` or `instructions_for_creditor_agent`, and a too long `initiating_party_identifier`
 - **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written in `OrgnlDbtrAcct` (current EPC rulebook), except in `iso.pain.008.002.02` and `iso.pain.008.003.02`
 - **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
 - **BREAKING**: `same_mandate_new_debtor_agent` refuses anything but `true`, `false` and `nil`
@@ -92,6 +93,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Identical `creditor_account` objects share one payment block
 - Changing the string given as `message_identification` or `creation_date_time` no longer changes the message
 - Values dropped without an error are now written or refused, `original_creditor_account` included
+- Phone numbers of 31 to 35 characters, which the schemas allow, are accepted in contact details
 - `original_creditor_account` can be combined with `original_debtor_account` or SMNDA
 - `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation
 - `dk.sdd.02.gbic3` and the old EPC direct debit schemas accept `initiating_party_bic`

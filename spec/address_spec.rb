@@ -43,11 +43,8 @@ RSpec.describe SEPA::Address do
     ).to be_valid
   end
 
-  it 'rejects too-long field values' do
-    expect(SEPA::Address.new(country_code: 'DE', care_of: 'X' * 141)).not_to be_valid
-    expect(SEPA::Address.new(country_code: 'DE', building_name: 'X' * 141)).not_to be_valid
-    expect(SEPA::Address.new(country_code: 'DE', unit_number: 'X' * 17)).not_to be_valid
-    expect(SEPA::Address.new(country_code: 'DE', department: 'X' * 71)).not_to be_valid
-    expect(SEPA::Address.new(country_code: 'DE', country_sub_division: 'X' * 36)).not_to be_valid
+  it 'requires a country' do
+    expect(SEPA::Address.new(town_name: 'Berlin')).not_to be_valid
+    expect(SEPA::Address.new(country_code: ' ', town_name: 'Berlin')).not_to be_valid
   end
 end

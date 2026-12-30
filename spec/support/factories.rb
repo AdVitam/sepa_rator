@@ -117,3 +117,8 @@ def direct_debit_transaction_alt(attributes = {})
     mandate_id: 'K-02-2011-12345',
     mandate_date_of_signature: Date.new(2011, 1, 25) }.merge(attributes)
 end
+
+# The registry also holds the custom profiles that other specs register.
+def builtin_profiles(family)
+  SEPA::ProfileRegistry.all.select { |profile| profile.family == family && profile.id.match?(/\A(iso|epc|cfonb|es|be|gb|at|dk|sps)\./) }
+end
