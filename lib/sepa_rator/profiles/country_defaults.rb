@@ -12,7 +12,7 @@ module SEPA
         gg gi im je
       ].freeze
 
-      LAYERS = { nil => EPC, fr: CFONB, de: DK, ch: SPS, at: AT, gb: GB, es: ES }.freeze
+      LAYERS = { nil => EPC, fr: CFONB, de: DK, ch: SPS, at: AT, gb: GB, es: ES, be: BE }.freeze
 
       LATEST = { credit_transfer: :v13, direct_debit: :v12 }.freeze
 

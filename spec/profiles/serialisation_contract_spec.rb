@@ -103,7 +103,7 @@ end
 # with an error: it is never silently dropped.
 RSpec.describe SEPA::ProfileRegistry do
   def profiles(family)
-    SEPA::ProfileRegistry.all.select { |profile| profile.family == family && profile.id.match?(/\A(iso|epc|cfonb|es|gb|at|dk|sps)\./) }
+    SEPA::ProfileRegistry.all.select { |profile| profile.family == family && profile.id.match?(/\A(iso|epc|cfonb|es|be|gb|at|dk|sps)\./) }
   end
 
   def outcome(profile, target, attributes, *markers, transaction: {})

@@ -17,7 +17,7 @@ RSpec.describe SEPA::Rules do
     end
   end
 
-  %w[epc.sct.09 cfonb.sct.09 es.sct.09 dk.sct.09.gbic5 at.sct.09 epc.sct.03 iso.pain.001.003.03].each do |id|
+  %w[epc.sct.09 cfonb.sct.09 es.sct.09 be.sct.09 dk.sct.09.gbic5 at.sct.09 epc.sct.03 iso.pain.001.003.03].each do |id|
     describe "SEPA credit transfer in #{id}" do
       let(:profile) { SEPA::ProfileRegistry[id] }
 
@@ -35,7 +35,7 @@ RSpec.describe SEPA::Rules do
     end
   end
 
-  %w[epc.sdd.08 cfonb.sdd.08 es.sdd.08 dk.sdd.08.gbic5 at.sdd.08 sps.sdd.08 gb.sdd.08 iso.pain.008.003.02].each do |id|
+  %w[epc.sdd.08 cfonb.sdd.08 es.sdd.08 be.sdd.08 dk.sdd.08.gbic5 at.sdd.08 sps.sdd.08 gb.sdd.08 iso.pain.008.003.02].each do |id|
     describe "SEPA direct debit in #{id}" do
       let(:profile) { SEPA::ProfileRegistry[id] }
 
@@ -291,6 +291,67 @@ RSpec.describe SEPA::Rules do
       end
 
       expect(refusing.map(&:id)).to match_array(profiles.map(&:id).grep(/\.sdd\.|pain\.008|\A(cfonb|es)\./))
+    end
+  end
+
+  describe SEPA::Rules::BelgianReference do
+    def remittance(reference, issuer = nil)
+      { remittance_information: nil, structured_remittance_information: reference, structured_remittance_issuer: issuer }
+    end
+
+    let(:transfers) { [SEPA::Profiles::BE::SCT_03, SEPA::Profiles::BE::SCT_09, SEPA::Profiles::BE::SCT_13] }
+    let(:collections) { [SEPA::Profiles::BE::SDD_02, SEPA::Profiles::BE::SDD_08, SEPA::Profiles::BE::SDD_12] }
+
+    def refusing(profiles, attributes)
+      profiles.reject do |profile|
+        profile.family == :direct_debit ? collect(profile, attributes) : transfer(profile, attributes)
+        true
+      rescue SEPA::ValidationError
+        false
+      end
+    end
+
+    %w[010806817183 000000009797].each do |reference|
+      it("accepts the BBA reference #{reference} in every BE profile") do
+        expect(refusing(transfers + collections, remittance(reference, 'BBA'))).to be_empty
+      end
+    end
+
+    %w[+++010/8068/17183+++ 010806817184 000000009700 10806817183 0108068171830 RF18539007547034].each do |reference|
+      it("refuses the BBA reference #{reference} in every BE profile") do
+        expect(refusing(transfers + collections, remittance(reference, 'BBA'))).to eq(transfers + collections)
+      end
+    end
+
+    [nil, 'ACME'].each do |issuer|
+      it("refuses the issuer #{issuer.inspect} in v08 and v12 direct debits only") do
+        expect(refusing(transfers + collections, remittance('RF18539007547034', issuer))).to eq(collections.drop(1))
+      end
+    end
+
+    it 'names the field and the expected values' do
+      expect { collect(SEPA::Profiles::BE::SDD_08, remittance('RF18539007547034')) }
+        .to raise_error(SEPA::ValidationError, '[be.sdd.08] structured_remittance_issuer nil is not allowed, expected "BBA" or "ISO"')
+      expect { transfer(SEPA::Profiles::BE::SCT_09, remittance('123', 'BBA')) }
+        .to raise_error(SEPA::ValidationError, /\A\[be\.sct\.09\] structured_remittance_information is not a valid BBA reference/)
+    end
+
+    it 'accepts an ISO reference, a free text and none' do
+      [remittance('RF18539007547034', 'ISO'), { remittance_information: 'Invoice 1' }, { remittance_information: nil }].each do |attributes|
+        expect(refusing(transfers + collections, attributes)).to be_empty
+      end
+    end
+
+    it 'writes the block of the Febelfin guide' do
+      sdd = build_dd(SEPA::Profiles::BE::SDD_08) { |m| m.add_transaction(direct_debit_transaction(remittance('010806817183', 'BBA'))) }
+
+      expect(sdd.to_xml).to have_xml('//CdtrRefInf/Tp/CdOrPrtry/Cd', 'SCOR')
+      expect(sdd.to_xml).to have_xml('//CdtrRefInf/Tp/Issr', 'BBA')
+      expect(sdd.to_xml).to have_xml('//CdtrRefInf/Ref', '010806817183')
+    end
+
+    it 'does not apply elsewhere' do
+      expect { collect(SEPA::Profiles::EPC::SDD_08, remittance('123', 'BBA')) }.not_to raise_error
     end
   end
 

@@ -24,7 +24,7 @@ iso.pain.001.002.03 iso.pain.001.003.03:
     instruction_for_debtor_agent_code instructions_for_creditor_agent regulatory_reportings
     credit_transfer_mandate_id credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency
     creditor_contact_details creditor_address
-epc.sct.03 cfonb.sct.03 gb.sct.03 es.sct.03:
+epc.sct.03 cfonb.sct.03 gb.sct.03 es.sct.03 be.sct.03:
   message: >-
     initiation_source_name initiation_source_provider
   account: >-
@@ -33,7 +33,7 @@ epc.sct.03 cfonb.sct.03 gb.sct.03 es.sct.03:
     agent_lei uetr charge_bearer currency service_level clearing_id debtor_agent_instruction
     instruction_for_debtor_agent_code credit_transfer_mandate_id credit_transfer_mandate_date_of_signature
     credit_transfer_mandate_frequency
-epc.sct.09 cfonb.sct.09 gb.sct.09 es.sct.09:
+epc.sct.09 cfonb.sct.09 gb.sct.09 es.sct.09 be.sct.09:
   message: >-
     initiation_source_name initiation_source_provider
   account: >-
@@ -41,7 +41,7 @@ epc.sct.09 cfonb.sct.09 gb.sct.09 es.sct.09:
   transaction: >-
     charge_bearer currency service_level clearing_id instruction_for_debtor_agent_code credit_transfer_mandate_id
     credit_transfer_mandate_date_of_signature credit_transfer_mandate_frequency
-epc.sct.13 cfonb.sct.13 dk.sct.13.gbic5 gb.sct.13 at.sct.13 es.sct.13:
+epc.sct.13 cfonb.sct.13 dk.sct.13.gbic5 gb.sct.13 at.sct.13 es.sct.13 be.sct.13:
   account: >-
     clearing_id
   transaction: >-
@@ -129,7 +129,7 @@ iso.pain.008.002.02 iso.pain.008.003.02 dk.sdd.02.gbic3:
   transaction: >-
     agent_lei instruction_priority uetr structured_remittance_reference_type additional_remittance_information
     charge_bearer currency debtor_contact_details debtor_address
-epc.sdd.02 cfonb.sdd.02 sps.sdd.02 gb.sdd.02 es.sdd.02:
+epc.sdd.02 cfonb.sdd.02 sps.sdd.02 gb.sdd.02 es.sdd.02 be.sdd.02:
   message: >-
     initiation_source_name initiation_source_provider
   account: >-
@@ -143,6 +143,14 @@ epc.sdd.08 epc.sdd.12 cfonb.sdd.08 cfonb.sdd.12 dk.sdd.12.gbic5 sps.sdd.08 sps.s
     clearing_id
   transaction: >-
     instruction_priority charge_bearer currency
+be.sdd.08 be.sdd.12:
+  message: >-
+    initiation_source_name initiation_source_provider
+  account: >-
+    clearing_id
+  transaction: >-
+    instruction_priority charge_bearer currency structured_remittance_information
+    structured_remittance_reference_type structured_remittance_issuer
 dk.sdd.08.gbic5:
   message: >-
     initiation_source_name initiation_source_provider
