@@ -13,7 +13,7 @@ module SEPA
     ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
 
     # `converted_attributes` holds the kind of each attribute, inherited ones included. `charset_variables` is
-    # derived from it once per class: `apply_charset` runs on every transaction.
+    # derived from it when the class loads: `apply_charset` runs on every transaction.
     def self.extended(model)
       super
       model.class_attribute :converted_attributes, :charset_variables, instance_accessor: false, default: {}.freeze

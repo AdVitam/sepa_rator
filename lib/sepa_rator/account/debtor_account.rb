@@ -2,7 +2,7 @@
 
 module SEPA
   class DebtorAccount < Account
-    # `debtor_*` is `Dbtr/Id`: the Finnish banks require it.
+    # `debtor_*` is `Dbtr/Id`: some Finnish banks require it.
     convert :initiating_party_identifier, :initiating_party_scheme, :debtor_identifier, :debtor_identifier_scheme, to: :identifier
 
     validates_length_of :initiating_party_scheme, :debtor_identifier_scheme, maximum: 35

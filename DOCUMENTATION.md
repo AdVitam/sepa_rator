@@ -68,7 +68,7 @@ Your own account: the debtor of a credit transfer, the creditor of a direct debi
 | `contact_details` | `SEPA::ContactDetails`, see [Contact details](#contact-details) |
 | `initiating_party_bic`, `initiating_party_lei` | Identify the sender of the file (`InitgPty`). Refused in a transaction's `creditor_account` |
 | `initiating_party_identifier` | Same, credit transfer only: the number some banks give for bulk payments |
-| `initiating_party_scheme` | Scheme of this identifier, max 35 characters. An ISO code (`BANK`, `CUST`, `SREN`, `TXID`, …) is written in `Cd`, any other name in `Prtry` |
+| `initiating_party_scheme` | Scheme of this identifier, max 35 characters. An ISO code (`BANK`, `CUST`, `SREN` for a SIREN, `SRET` for a SIRET, …) is written in `Cd`, any other name in `Prtry` |
 | `debtor_identifier`, `debtor_identifier_scheme` | Credit transfer only: the same pair for the account holder (`Dbtr`), when the bank asks for it |
 
 ```ruby
@@ -130,7 +130,7 @@ See also [Instructions for the banks](#instructions-for-the-banks) and [Regulato
 |---|---|
 | `mandate_id` | **Required**, max 35 characters |
 | `mandate_date_of_signature` | **Required**, not in the future |
-| `electronic_signature` | Reference of the validation of an electronic mandate, max 1025 characters, written as is. Required for an EPC e-mandate, forbidden for a paper one: the gem does not know which one yours is |
+| `electronic_signature` | Reference of the validation of an electronic mandate, max 1025 characters, on one line, never transliterated. Required for an EPC e-mandate, forbidden for a paper one: the gem does not know which one yours is |
 | `local_instrument` | `CORE` (default) or `B2B`, the same for the whole message |
 | `sequence_type` | `OOFF` (default), `FRST`, `RCUR` or `FNAL` |
 | `creditor_account` | `SEPA::CreditorAccount` to use instead of the message account. When every transaction has one, the message account only names the sender: its `iban` and `bic` are not written, its `address`, `agent_lei` and `clearing_id` are refused, and in AT its `contact_details` |
@@ -429,9 +429,9 @@ A field the schema does not have raises `SEPA::SchemaValidationError`. National 
 | Initiation source, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` | `:v13` | |
 
 DK and AT have no `:v13`/`:v12` schema of their own: these versions use the ISO one and accept every field except
-`clearing_id`. The old EPC schemas refuse all of these fields except the unstructured form of `address` and, in credit
-transfers, `initiating_party_scheme`. In AT `:v03`/`:v02` and `:v09`/`:v08`, only one of the `initiating_party_*`
-identifiers is allowed: it is written instead of your name in `InitgPty`.
+`clearing_id`. The old EPC schemas refuse all of these fields except the unstructured form of `address`, `purpose_code`
+and, in credit transfers, `category_purpose` and `initiating_party_scheme`. In AT `:v03`/`:v02` and `:v09`/`:v08`, only
+one of the `initiating_party_*` identifiers is allowed: it is written instead of your name in `InitgPty`.
 
 ## Errors
 

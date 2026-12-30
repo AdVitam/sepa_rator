@@ -152,6 +152,13 @@ RSpec.describe SEPA::Profiles::AT do
     end
   end
 
+  it 'ships the ISO organisation codes that XmlBuilder writes in Cd' do
+    codes = Nokogiri::XML(File.read('sepa_rator-at/lib/schema/at/pain.001.codelists.xsd'))
+                    .xpath("//*[@name='ISO_ExternalOrganisationIdentification1Code']//*[local-name()='enumeration']/@value")
+
+    expect(SEPA::XmlBuilder::ORGANISATION_SCHEME_CODES).to match_array(codes.map(&:value))
+  end
+
   describe 'ISO-based v12/v13' do
     it 'keeps name, creditor identifier and contact details in InitgPty' do
       sdd = direct_debit_message(profile: described_class::SDD_12,

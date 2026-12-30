@@ -13,7 +13,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland; DK and ES profiles refuse to mix them with ordinary transfers in one message
 - Spain (ES) profiles with the AEB guidelines (`country: :es`)
 - Belgium (BE) profiles with the Febelfin guidelines (`country: :be`)
-- `debtor_identifier` and `debtor_identifier_scheme` (`Dbtr/Id`), which Finnish banks require
+- `debtor_identifier` and `debtor_identifier_scheme` (`Dbtr/Id`), which some Finnish banks require
 - `electronic_signature` (`ElctrncSgntr`), required for an EPC e-mandate
 - Service levels `SDVA` and `NURG` in GBP (GB), `SDVA` in AT `:v03`/`:v09`, and local instrument `SDCL` in ES
 - `clearing_id` (`ClrSysMmbId`) in ISO profiles and SPS credit transfers; SPS requires a CH or LI IBAN, and reads the debtor's from it when there is no BIC
