@@ -68,7 +68,7 @@ Your own account: the debtor of a credit transfer, the creditor of a direct debi
 | `contact_details` | `SEPA::ContactDetails`, see [Contact details](#contact-details) |
 | `initiating_party_bic`, `initiating_party_lei` | Identify the sender of the file (`InitgPty`). Refused in a transaction's `creditor_account` |
 | `initiating_party_identifier` | Same, credit transfer only: the number some banks give for bulk payments |
-| `initiating_party_scheme` | Scheme of this identifier, max 35 characters. An ISO code (`BANK`, `CUST`, `SREN` for a SIREN, `SRET` for a SIRET, …) is written in `Cd`, any other name in `Prtry` |
+| `initiating_party_scheme` | Scheme of this identifier, max 35 characters. An ISO code (`BANK`, `CUST`, `SREN` for a SIREN, `SRET` for a SIRET, …) is written in `Cd` and must be uppercase, any other name goes in `Prtry` |
 | `debtor_identifier`, `debtor_identifier_scheme` | Credit transfer only: the same pair for the account holder (`Dbtr`), when the bank asks for it |
 
 ```ruby
@@ -278,15 +278,15 @@ What the gem leaves to you, because it depends on your bank or on your contract:
 | Austria | `service_level: 'SDVA'` asks for a same-day transfer in `:v03` and `:v09`, if agreed with your bank. `debtor_agent_instruction: 'VoPOptIn'` or `'VoPOptOut'` chooses the verification of payee in `:v09`, if agreed with your bank. PSA ignores the addresses of `:v03` and `:v02` |
 | Belgium | A `:v02` direct debit writes the creditor identifier in `InitgPty`, never your company number: ask your bank if it accepts that |
 | Croatia | The national format (`scthr:` and `sddhr:` namespaces) is not written: ask your bank whether it takes the ISO one |
-| Finland | Banks ask for the payer identifier of your contract: `debtor_identifier`, with `debtor_identifier_scheme: 'BANK'` |
+| Finland | Banks ask for the payer identifier of your contract: `debtor_identifier`, with `debtor_identifier_scheme: 'BANK'`. Nordea Corporate Access also requires your signer ID: `initiating_party_identifier`, with `initiating_party_scheme: 'CUST'` |
 | France | One `regulatory_reportings` entry at most per transfer |
-| Ireland | Bank of Ireland requires `initiating_party_identifier` in a credit transfer |
+| Ireland | Bank of Ireland requires `initiating_party_identifier` in a credit transfer: the SEPA equivalent of your OIN, not the OIN itself |
 | Italy | The CBI format is not written: only some banks take the ISO one |
 | Monaco | Use `country: :fr`: the CFONB guide covers it |
 | Netherlands | A payment reference (_betalingskenmerk_) takes `structured_remittance_issuer: 'CUR'` and its digits, without spaces |
-| Slovakia | Some banks require payment symbols in the reference (`/VS…/SS…/KS…`). It starts with a `/`, which is refused: use a [custom profile](#custom-profiles) without `Rules::References` |
+| Slovakia | KB SK requires payment symbols in the reference of a direct debit (`/VS…/SS…/KS…`). It starts with a `/`, which is refused: use a [custom profile](#custom-profiles) without `Rules::References` |
 | Spain | `local_instrument: 'SDCL'` asks for a same-day transfer, if agreed with your bank. `initiating_party_identifier` is your NIF and suffix, 12 characters, unless agreed otherwise. An `RF…` reference takes `structured_remittance_issuer: 'ISO'` |
-| United Kingdom | In GBP, `service_level` selects the scheme: `URGP` or `SDVA` for CHAPS, depending on the bank; `NURG` for a Faster Payment at Danske Bank, for Bacs at Nordea, which also applies it by default. HSBC requires a code. Faster Payments at Nordea need `URNS` on each transaction, which is not supported. Accounts need an IBAN, not a sort code: this rules out Bacs and Faster Payments at HSBC, and domestic payments at NatWest and RBS |
+| United Kingdom | In GBP, `service_level` selects the scheme: `URGP` or `SDVA` for CHAPS, depending on the bank; `NURG` for a Faster Payment at Danske Bank, for Bacs at Nordea, which also applies it by default. HSBC requires a code. Faster Payments at Nordea need `URNS` on each transaction, which is not supported. Accounts need an IBAN, not a sort code: this rules out Bacs and Faster Payments at HSBC, and domestic payments at NatWest and RBS. Their international payments, SEPA included, require the payment type `04`: `debtor_agent_instruction: '04'` in `:v09`, `category_purpose: '04'` in `:v03` |
 
 ## Remittance information
 
@@ -552,7 +552,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `:es` refuses instant and ordinary transfers in one message | Write one file each |
 | `:be` refuses an invalid `BBA` reference and, in a direct debit, a [structured reference](#remittance-information) without the issuer `BBA` or `ISO` | Pass the 12 digits, and `structured_remittance_issuer` |
 | `SEPA::Profiles::NL` is gone: it added a rule no Dutch guide has | Use `country: :nl`, or `SEPA::Profiles::EPC` |
-| An `initiating_party_scheme` that is an ISO code, such as `BANK` or `SREN`, is written in `Cd` instead of `Prtry`; `SIREN` does not change | Check that your bank reads it there |
+| An `initiating_party_scheme` that is an ISO code, such as `BANK` or `SREN`, is written in `Cd` instead of `Prtry`, and refused in lowercase; `SIREN` does not change | Check that your bank reads it there |
 | `ChrgBr` defaults to `SLEV` with the `SEPA` service level only, no longer with `URGP` | Pass `charge_bearer`, if your bank wants it |
 | Structured and hybrid addresses need a town, a country alone is refused | Set `town_name`, or `address_line1` where only the [unstructured form](#addresses) is accepted |
 | `\|` is refused in `message_identification`, `creation_date_time` must be a full ISO 8601 date and time | Pass a `Time` |
