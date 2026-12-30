@@ -44,6 +44,9 @@ module SEPA
       %i[Dept department]
     ].freeze
 
+    # `ExternalOrganisationIdentification1Code`; any other scheme is proprietary.
+    ORGANISATION_SCHEME_CODES = %w[BANK BDID BOID CBID CHID CINC COID CUST DUNS EMPL GS1G SREN SRET TXID].freeze
+
     def build_postal_address(builder, address)
       return unless address
 
@@ -59,6 +62,7 @@ module SEPA
       builder.__send__(tag) do
         builder.Nm(name)
         build_postal_address(builder, address)
+        yield if block_given?
         build_contact_details(builder, contact_details)
       end
     end
@@ -78,6 +82,31 @@ module SEPA
         builder.ClrSysId { builder.Cd(clearing_system) } if clearing_system
         builder.MmbId(clearing_id)
       end
+    end
+
+    def build_organisation_id(builder, profile, identifier, scheme: nil, sender: nil)
+      bic = sender&.initiating_party_bic
+      lei = sender&.initiating_party_lei
+      return unless identifier || bic || lei
+
+      builder.Id do
+        builder.OrgId do
+          builder.__send__(profile.features.org_bic_tag, bic) if bic
+          builder.LEI(lei) if lei
+          build_other_identification(builder, identifier, scheme) if identifier
+        end
+      end
+    end
+
+    def build_other_identification(builder, identifier, scheme)
+      builder.Othr do
+        builder.Id(identifier)
+        builder.SchmeNm { build_code_or_proprietary(builder, scheme, ORGANISATION_SCHEME_CODES) } if scheme
+      end
+    end
+
+    def build_code_or_proprietary(builder, value, codes)
+      codes.include?(value) ? builder.Cd(value) : builder.Prtry(value)
     end
 
     def build_creditor_identifier(builder, creditor_identifier)

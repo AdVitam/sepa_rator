@@ -11,6 +11,7 @@ module SEPA
                 builder.MndtId(transaction.mandate_id)
                 builder.DtOfSgntr(transaction.mandate_date_of_signature.iso8601)
                 build_amendment_informations if transaction.amendment_informations?
+                builder.ElctrncSgntr(transaction.electronic_signature) if transaction.electronic_signature
               end
             end
           end

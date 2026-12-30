@@ -7,9 +7,9 @@ RSpec.describe SEPA::Profiles::GB do
     build_ct(profile) { |sct| sct.add_transaction(credit_transfer_transaction(attributes)) }
   end
 
-  describe 'CHAPS (GBP)' do
-    [{ service_level: nil }, { service_level: 'URGP' }, { service_level: nil, charge_bearer: 'SHAR' },
-     { service_level: nil, charge_bearer: 'DEBT' }, { service_level: nil, charge_bearer: 'CRED' },
+  describe 'GBP' do
+    [{ service_level: nil }, { service_level: 'URGP' }, { service_level: 'SDVA' }, { service_level: 'NURG' },
+     { service_level: nil, charge_bearer: 'SHAR' }, { service_level: nil, charge_bearer: 'DEBT' }, { service_level: nil, charge_bearer: 'CRED' },
      { service_level: nil, amount: '1000000000.00' }].each do |attributes|
       it "accepts #{attributes}" do
         [described_class::SCT_03, described_class::SCT_09, described_class::SCT_13].each do |profile|
@@ -18,9 +18,11 @@ RSpec.describe SEPA::Profiles::GB do
       end
     end
 
-    it 'rejects the SEPA service level' do
-      expect { transfer(currency: 'GBP', service_level: 'SEPA') }
-        .to raise_error(SEPA::ValidationError, /service_level "SEPA" is not allowed, expected nil or "URGP"/)
+    it 'rejects the SEPA service level and unknown ones' do
+      %w[SEPA URNS].each do |service_level|
+        expect { transfer(currency: 'GBP', service_level: service_level) }
+          .to raise_error(SEPA::ValidationError, /service_level "#{service_level}" is not allowed, expected nil or "URGP" or "SDVA" or "NURG"/)
+      end
     end
 
     it 'rejects a national bank code' do

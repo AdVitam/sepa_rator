@@ -34,7 +34,7 @@ module SEPA
 
           builder.CdtrRefInf do
             builder.Tp do
-              builder.CdOrPrtry { REFERENCE_TYPE_CODES.include?(type) ? builder.Cd(type) : builder.Prtry(type) }
+              builder.CdOrPrtry { XmlBuilder.build_code_or_proprietary(builder, type, REFERENCE_TYPE_CODES) }
               builder.Issr(transaction.structured_remittance_issuer) if transaction.structured_remittance_issuer
             end
             builder.Ref(transaction.structured_remittance_information)

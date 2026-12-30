@@ -34,7 +34,9 @@ module SEPA
         end
 
         def build_debtor(account)
-          XmlBuilder.build_party(builder, :Dbtr, account.name, account.address, account.contact_details)
+          XmlBuilder.build_party(builder, :Dbtr, account.name, account.address, account.contact_details) do
+            XmlBuilder.build_organisation_id(builder, profile, account.debtor_identifier, scheme: account.debtor_identifier_scheme)
+          end
           XmlBuilder.build_iban_account(builder, :DbtrAcct, account.iban)
           builder.DbtrAgt do
             XmlBuilder.build_financial_institution(builder, profile, account, clearing_id: account.clearing_id || iban_clearing_id(account))

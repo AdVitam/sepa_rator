@@ -4,7 +4,7 @@ Successor to [salesking/sepa_king](https://github.com/salesking/sepa_king) (unma
 
 ## [Unreleased]
 
-## [3.0.0] - 2026-12-29
+## [3.0.0] - 2026-12-30
 
 See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 
@@ -13,6 +13,9 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland; DK and ES profiles refuse to mix them with ordinary transfers in one message
 - Spain (ES) profiles with the AEB guidelines (`country: :es`)
 - Belgium (BE) profiles with the Febelfin guidelines (`country: :be`)
+- `debtor_identifier` and `debtor_identifier_scheme` (`Dbtr/Id`), which Finnish banks require
+- `electronic_signature` (`ElctrncSgntr`), required for an EPC e-mandate
+- Service levels `SDVA` and `NURG` in GBP (GB), `SDVA` in AT `:v03`/`:v09`, and local instrument `SDCL` in ES
 - `clearing_id` (`ClrSysMmbId`) in ISO profiles and SPS credit transfers; SPS requires a CH or LI IBAN, and reads the debtor's from it when there is no BIC
 - SPS rules (guide 2026): QR-IBAN with a checked `QRR` reference, checked creditor references, SEPA and domestic payments, instant payments in CHF
 - Greek, Bulgarian and typographic characters are transliterated instead of lost
@@ -30,6 +33,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles, mandate references included
 - **BREAKING**: the payer's address is required when a bank is outside the EEA, in SEPA direct debits and in CFONB and ES credit transfers
 - **BREAKING**: `:be` refuses an invalid `BBA` reference and, in `:v08`/`:v12` direct debits, a structured reference without the issuer `BBA` or `ISO`
+- **BREAKING**: an `initiating_party_scheme` that is an ISO code, such as `BANK` or `SREN`, is written in `Cd` instead of `Prtry`
 - **BREAKING**: `ChrgBr` defaults to `SLEV` with the `SEPA` service level only
 - **BREAKING**: structured and hybrid addresses require a town, and an address needs more than a country
 - **BREAKING**: `message_identification` refuses `|`, `creation_date_time` requires a full ISO 8601 date and time
@@ -56,6 +60,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: a message can no longer be copied with `dup` or `clone`, both would have sent the same payments
 - **BREAKING**: `NestedModelValidator` is now `SEPA::NestedModelValidator`
 - `valid?` on a message also checks the rules of the profile
+- ISO profiles accept any `service_level` of 1 to 4 characters
 - The 999,999,999.99 limit applies to SEPA payments only
 - XML generation is faster, and its cost is linear in the number of payment blocks
 - Documentation rewritten
@@ -73,6 +78,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 ### Fixed
 
 - `QRR` and other proprietary reference types are written in `Prtry`
+- `initiating_party_scheme: 'BANK'` is accepted by the AT credit transfers
 - Large amounts are written exactly instead of being rounded through a float
 - CFONB, GB and NL accept addresses made of address lines only
 - SPS credit transfers without a debtor BIC are valid

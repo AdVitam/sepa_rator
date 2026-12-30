@@ -2,18 +2,18 @@
 
 module SEPA
   module Profiles
-    # United Kingdom: CHAPS (GBP) and SEPA (EUR) on the ISO XSDs.
+    # United Kingdom: GBP and SEPA (EUR) on the ISO XSDs.
     module GB
-      CHAPS = {
+      GBP = {
         currency: %w[GBP],
-        service_level: [nil, 'URGP'],
+        service_level: [nil, 'URGP', 'SDVA', 'NURG'],
         local_instrument: [nil],
         clearing_id: [nil]
       }.each_value(&:freeze).freeze
 
       SCT = {
         features: { charset: Charset::EPC },
-        validators: [Rules::Payment.new(Rules::Payment::SEPA_TRANSFER, CHAPS), Rules::BicOnly.new, Rules::References.new, Rules::ANY_ADDRESS]
+        validators: Rules.sepa_transfer(Rules::ANY_ADDRESS, GBP)
       }.freeze
 
       SCT_03 = ProfileRegistry.register(ISO::SCT_03.with(id: 'gb.sct.03', **SCT))

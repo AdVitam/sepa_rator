@@ -52,6 +52,16 @@ RSpec.describe SEPA::CreditTransferTransaction do
     end
   end
 
+  context 'Service level code' do
+    it 'allows any code, the profile restricting it' do
+      expect(SEPA::CreditTransferTransaction).to accept(nil, 'X', 'SDVA', 'NURG', for: :service_level)
+    end
+
+    it 'does not allow invalid value' do
+      expect(SEPA::CreditTransferTransaction).not_to accept('', 'SEPAX', for: :service_level)
+    end
+  end
+
   context 'Local instrument and clearing id' do
     it 'allows valid value' do
       expect(SEPA::CreditTransferTransaction).to accept(nil, 'INST', 'X' * 35, for: %i[local_instrument clearing_id])

@@ -203,6 +203,58 @@ RSpec.describe SEPA::Builders do
     end
   end
 
+  describe 'organisation identification' do
+    def identification_xml(identifier_field, scheme_field, scheme)
+      ct_xml(SEPA::Profiles::ISO::SCT_09, {}, identifier_field => 'ID123', scheme_field => scheme)
+    end
+
+    [[:initiating_party_identifier, :initiating_party_scheme, '//InitgPty/Id/OrgId/Othr'],
+     [:debtor_identifier, :debtor_identifier_scheme, '//Dbtr/Id/OrgId/Othr']].each do |identifier, field, path|
+      it "writes an ISO code of #{field} in Cd" do
+        xml = identification_xml(identifier, field, 'BANK')
+
+        expect(xml).to have_xml("#{path}/Id", 'ID123')
+        expect(xml).to have_xml("#{path}/SchmeNm/Cd", 'BANK')
+      end
+
+      it "writes any other #{field} in Prtry" do
+        expect(identification_xml(identifier, field, 'SIREN')).to have_xml("#{path}/SchmeNm/Prtry", 'SIREN')
+      end
+
+      it "writes the identifier without #{field}" do
+        expect(children(identification_xml(identifier, field, nil), path)).to eq %w[Id]
+      end
+    end
+
+    it 'writes the debtor identifier between the address and the contact details' do
+      account = { debtor_identifier: 'ID123', debtor_identifier_scheme: 'BANK',
+                  address: SEPA::Address.new(country_code: 'FI', town_name: 'Helsinki'), contact_details: SEPA::ContactDetails.new(name: 'Contact') }
+
+      [SEPA::Profiles::EPC::SCT_09, SEPA::Profiles::EPC::SCT_13].each do |profile|
+        expect(children(ct_xml(profile, {}, account), '//Dbtr')).to eq %w[Nm PstlAdr Id CtctDtls]
+      end
+    end
+
+    it 'keeps the BIC and LEI of the sender out of the debtor' do
+      sender = { initiating_party_bic: 'DEUTDEFFXXX', initiating_party_lei: '529900T8BM49AURSDO55' }
+
+      expect(children(ct_xml(SEPA::Profiles::ISO::SCT_09, {}, sender), '//Dbtr')).to eq %w[Nm]
+      expect(children(ct_xml(SEPA::Profiles::ISO::SCT_09, {}, { **sender, debtor_identifier: 'ID123' }), '//Dbtr/Id/OrgId')).to eq %w[Othr]
+    end
+
+    it 'refuses misplaced slashes in the debtor identifier under the EPC rules' do
+      expect { ct_xml(SEPA::Profiles::EPC::SCT_09, {}, debtor_identifier: 'A//B') }
+        .to raise_error(SEPA::ValidationError, /account\.debtor_identifier must not/)
+    end
+
+    it 'rejects a debtor identifier the schema has no room for' do
+      attributes = { debtor_identifier: 'X' * 36 }
+
+      expect(ct_xml(SEPA::Profiles::ISO::SCT_13, {}, attributes)).to have_xml('//Dbtr/Id/OrgId/Othr/Id', 'X' * 36)
+      expect { ct_xml(SEPA::Profiles::ISO::SCT_09, {}, attributes) }.to raise_error(SEPA::SchemaValidationError)
+    end
+  end
+
   # The tags are spelled out: reading them from XmlBuilder would hide two swapped ones.
   describe 'tags' do
     def tags(xml, xpath) = Nokogiri::XML(xml).remove_namespaces!.at_xpath(xpath).element_children.map { |node| [node.name, node.text.gsub(/\s+/, ' ').strip] }

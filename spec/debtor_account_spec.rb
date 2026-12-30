@@ -67,4 +67,31 @@ RSpec.describe SEPA::DebtorAccount do
       expect(account.errors[:initiating_party_identifier]).not_to be_empty
     end
   end
+
+  describe :debtor_identifier do
+    it 'accepts valid values up to 256 characters' do
+      expect(SEPA::DebtorAccount).to accept(nil, '1234567-8', 'X' * 256, for: :debtor_identifier)
+    end
+
+    it 'does not accept values exceeding 256 characters' do
+      expect(SEPA::DebtorAccount).not_to accept('X' * 257, for: :debtor_identifier)
+    end
+  end
+
+  describe :debtor_identifier_scheme do
+    it 'accepts valid values up to 35 characters' do
+      expect(SEPA::DebtorAccount).to accept(nil, 'BANK', 'X' * 35, for: :debtor_identifier_scheme)
+    end
+
+    it 'does not accept values exceeding 35 characters' do
+      expect(SEPA::DebtorAccount).not_to accept('X' * 36, for: :debtor_identifier_scheme)
+    end
+
+    it 'requires a debtor identifier' do
+      account = SEPA::DebtorAccount.new(name: SEPA::TestData::DEBTOR_NAME, iban: SEPA::TestData::DEBTOR_IBAN,
+                                        debtor_identifier_scheme: 'BANK')
+      expect(account).not_to be_valid
+      expect(account.errors[:debtor_identifier]).not_to be_empty
+    end
+  end
 end

@@ -14,13 +14,15 @@ module SEPA
                   # Former name and/or identifier of the creditor, not a full account.
                   :original_creditor_account
 
-    convert :mandate_id, :original_mandate_id, :original_debtor_account, :local_instrument, :sequence_type, to: :code
+    convert :mandate_id, :original_mandate_id, :original_debtor_account, :local_instrument, :sequence_type,
+            :electronic_signature, to: :code
     convert :mandate_date_of_signature, to: :date
 
     validates_with MandateIdentifierValidator, message: 'is invalid'
     validates_with MandateIdentifierValidator, field_name: :original_mandate_id, message: 'is invalid', if: :original_mandate_id
     validates_with IBANValidator, field_name: :original_debtor_account, message: 'is not a valid IBAN', if: :original_debtor_account
     validates_presence_of :mandate_date_of_signature
+    validates_length_of :electronic_signature, within: 1..1025, allow_nil: true
     validates_inclusion_of :local_instrument, in: LOCAL_INSTRUMENTS
     validates_inclusion_of :sequence_type, in: SEQUENCE_TYPES
     validates_inclusion_of :same_mandate_new_debtor_agent, in: [true, false], allow_nil: true
