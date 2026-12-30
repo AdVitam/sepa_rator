@@ -32,7 +32,7 @@ RSpec.describe SEPA::CharsetApplicable do
       expect([model.valid?, model.validate, model.errors.to_a]).to eq([true, true, []])
     end
 
-    invalid = SEPA::Address.new(country_code: 'xx').freeze
+    invalid = SEPA::Address.new(town_name: 'Berlin').freeze
     expect(invalid).not_to be_valid
     expect(invalid.errors[:country_code]).not_to be_empty
   end

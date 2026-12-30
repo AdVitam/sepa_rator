@@ -13,7 +13,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Instant credit transfers: `local_instrument: 'INST'`, and `'ITP'` in Switzerland; DK and ES profiles refuse to mix them with ordinary transfers in one message
 - Spain (ES) profiles with the AEB guidelines (`country: :es`)
 - Belgium (BE) profiles with the Febelfin guidelines (`country: :be`)
-- `debtor_identifier` and `debtor_identifier_scheme` (`Dbtr/Id`), which Finnish banks require
+- `debtor_identifier` and `debtor_identifier_scheme` (`Dbtr/Id`), which some Finnish banks require
 - `electronic_signature` (`ElctrncSgntr`), required for an EPC e-mandate
 - Service levels `SDVA` and `NURG` in GBP (GB), `SDVA` in AT `:v03`/`:v09`, and local instrument `SDCL` in ES
 - `clearing_id` (`ClrSysMmbId`) in ISO profiles and SPS credit transfers; SPS requires a CH or LI IBAN, and reads the debtor's from it when there is no BIC
@@ -33,7 +33,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: references and identifiers with a leading, trailing or double `/` are refused in SEPA profiles, mandate references included
 - **BREAKING**: the payer's address is required when a bank is outside the EEA, in SEPA direct debits and in CFONB and ES credit transfers
 - **BREAKING**: `:be` refuses an invalid `BBA` reference and, in `:v08`/`:v12` direct debits, a structured reference without the issuer `BBA` or `ISO`
-- **BREAKING**: an `initiating_party_scheme` that is an ISO code, such as `BANK` or `SREN`, is written in `Cd` instead of `Prtry`
+- **BREAKING**: an `initiating_party_scheme` that is an ISO code, such as `BANK` or `SREN`, is written in `Cd` instead of `Prtry`, and refused in lowercase
 - **BREAKING**: `ChrgBr` defaults to `SLEV` with the `SEPA` service level only
 - **BREAKING**: structured and hybrid addresses require a town, and an address needs more than a country
 - **BREAKING**: `message_identification` refuses `|`, `creation_date_time` requires a full ISO 8601 date and time
@@ -41,6 +41,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: transactions are frozen by `add_transaction`, `transactions` and `grouped_transactions` are frozen collections, texts are frozen strings
 - **BREAKING**: a text the character set empties, or leaves without any of its letters and digits, is refused
 - **BREAKING**: a field missing from the schema raises `SEPA::SchemaValidationError` in `to_xml`, no longer `SEPA::ValidationError`
+- **BREAKING**: so does a wrong length or code in an address, contact details, `regulatory_reportings` or `instructions_for_creditor_agent`, and a too long `initiating_party_identifier`
 - **BREAKING**: `same_mandate_new_debtor_agent` (SMNDA) is written in `OrgnlDbtrAcct` (current EPC rulebook), except in `iso.pain.008.002.02` and `iso.pain.008.003.02`
 - **BREAKING**: `same_mandate_new_debtor_agent` combined with `original_debtor_account` is refused
 - **BREAKING**: `same_mandate_new_debtor_agent` refuses anything but `true`, `false` and `nil`
@@ -60,7 +61,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - **BREAKING**: a message can no longer be copied with `dup` or `clone`, both would have sent the same payments
 - **BREAKING**: `NestedModelValidator` is now `SEPA::NestedModelValidator`
 - `valid?` on a message also checks the rules of the profile
-- ISO profiles accept any `service_level` of 1 to 4 characters
+- ISO profiles accept any uppercase `service_level` of 1 to 4 characters
 - The 999,999,999.99 limit applies to SEPA payments only
 - XML generation is faster, and its cost is linear in the number of payment blocks
 - Documentation rewritten
@@ -92,6 +93,7 @@ See [Upgrading from 2.x](DOCUMENTATION.md#upgrading-from-2x).
 - Identical `creditor_account` objects share one payment block
 - Changing the string given as `message_identification` or `creation_date_time` no longer changes the message
 - Values dropped without an error are now written or refused, `original_creditor_account` included
+- Phone numbers of 31 to 35 characters, which the schemas allow, are accepted in contact details
 - `original_creditor_account` can be combined with `original_debtor_account` or SMNDA
 - `dk.sdd.02.gbic3`: SMNDA amendments failed XSD validation
 - `dk.sdd.02.gbic3` and the old EPC direct debit schemas accept `initiating_party_bic`

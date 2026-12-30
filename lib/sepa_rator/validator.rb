@@ -96,7 +96,7 @@ module SEPA
 
       entries.each_with_index do |entry, index|
         label = "#{name || 'entry'} #{index}"
-        yield entry, label if known_entry?(attribute, entry, keys, label)
+        yield entry, label if known_entry?(attribute, entry, keys, label) && block_given?
       end
     end
 

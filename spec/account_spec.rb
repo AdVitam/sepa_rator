@@ -66,20 +66,10 @@ RSpec.describe SEPA::Account do
         name: 'Test GmbH',
         iban: SEPA::TestData::DEBTOR_IBAN,
         bic: SEPA::TestData::DEBTOR_BIC,
-        address: SEPA::Address.new(country_code: 'INVALID')
+        address: SEPA::Address.new(town_name: 'Berlin')
       )
       expect(account).not_to be_valid
       expect(account.errors[:address]).not_to be_empty
-    end
-  end
-
-  describe 'address country code' do
-    it 'rejects a lowercase country code' do
-      expect(SEPA::Address.new(country_code: 'fr')).not_to be_valid
-    end
-
-    it 'accepts an uppercase country code' do
-      expect(SEPA::Address.new(country_code: 'FR')).to be_valid
     end
   end
 
@@ -118,7 +108,7 @@ RSpec.describe SEPA::Account do
         name: 'Test GmbH',
         iban: SEPA::TestData::DEBTOR_IBAN,
         bic: SEPA::TestData::DEBTOR_BIC,
-        contact_details: SEPA::ContactDetails.new(name_prefix: 'INVALID')
+        contact_details: SEPA::ContactDetails.new(other_contacts: 'INVALID')
       )
       expect(account).not_to be_valid
       expect(account.errors[:contact_details]).not_to be_empty

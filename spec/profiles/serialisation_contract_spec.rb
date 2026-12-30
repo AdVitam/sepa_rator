@@ -106,10 +106,6 @@ end
 # For every profile, a field is either written to XSD-valid XML or rejected
 # with an error: it is never silently dropped.
 RSpec.describe SEPA::ProfileRegistry do
-  def profiles(family)
-    SEPA::ProfileRegistry.all.select { |profile| profile.family == family && profile.id.match?(/\A(iso|epc|cfonb|es|be|gb|at|dk|sps)\./) }
-  end
-
   def outcome(profile, target, attributes, *markers, transaction: {})
     attributes = { remittance_information: nil, **attributes } if attributes.keys.grep(/remittance/).any?
     options = { message: {}, account: {}, transaction: transaction, target => attributes }
@@ -130,9 +126,9 @@ RSpec.describe SEPA::ProfileRegistry do
       fields.each do |field, (value, *markers)|
         it "writes or rejects #{family} #{target}.#{field} in every profile" do
           attributes = { **SerialisationContract::COMPANIONS.fetch(field, {}), field => value }
-          outcomes = profiles(family).group_by { |profile| outcome(profile, target, attributes, *markers) }
+          outcomes = builtin_profiles(family).group_by { |profile| outcome(profile, target, attributes, *markers) }
 
-          refused = profiles(family).select { |profile| SerialisationContract::REFUSED.dig(profile.id, target.to_s)&.include?(field.to_s) }
+          refused = builtin_profiles(family).select { |profile| SerialisationContract::REFUSED.dig(profile.id, target.to_s)&.include?(field.to_s) }
 
           expect(outcomes[:lost].to_a.map(&:id)).to be_empty
           expect(outcomes[:rejected].to_a.map(&:id)).to match_array(refused.map(&:id))
@@ -141,7 +137,7 @@ RSpec.describe SEPA::ProfileRegistry do
         next unless SerialisationContract::COMPANIONS.key?(field)
 
         it "writes or rejects #{family} #{target}.#{field} alone in every profile" do
-          lost = profiles(family).select { |profile| outcome(profile, target, { field => value }, *markers) == :lost }
+          lost = builtin_profiles(family).select { |profile| outcome(profile, target, { field => value }, *markers) == :lost }
 
           expect(lost.map(&:id)).to be_empty
         end
@@ -151,7 +147,7 @@ RSpec.describe SEPA::ProfileRegistry do
     # Alone, a field cannot show that it is written out of the XSD order.
     SerialisationContract::ALTERNATIVES[family].each do |alternative|
       it "writes all the #{family} transaction fields of a profile together, without #{alternative}" do
-        outcomes = profiles(family).to_h do |profile|
+        outcomes = builtin_profiles(family).to_h do |profile|
           refused = SerialisationContract::REFUSED.dig(profile.id, 'transaction').to_a.map(&:to_sym)
           fields = targets[:transaction].except(:creditor_account, alternative, *refused)
           [profile.id, outcome(profile, :transaction, fields.transform_values(&:first), *fields.values.flat_map { |_value, *markers| markers })]
@@ -164,7 +160,7 @@ RSpec.describe SEPA::ProfileRegistry do
 
   SerialisationContract::ACCOUNT.each do |field, (value, marker)|
     it "writes or rejects direct_debit account.#{field} when every transaction has its own creditor_account" do
-      lost = profiles(:direct_debit).select do |profile|
+      lost = builtin_profiles(:direct_debit).select do |profile|
         outcome(profile, :account, { field => value }, marker, transaction: SerialisationContract::OTHER_CREDITOR) == :lost
       end
 

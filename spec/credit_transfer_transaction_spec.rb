@@ -53,12 +53,12 @@ RSpec.describe SEPA::CreditTransferTransaction do
   end
 
   context 'Service level code' do
-    it 'allows any code, the profile restricting it' do
+    it 'allows any uppercase code, the profile restricting it' do
       expect(SEPA::CreditTransferTransaction).to accept(nil, 'X', 'SDVA', 'NURG', for: :service_level)
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept('', 'SEPAX', for: :service_level)
+      expect(SEPA::CreditTransferTransaction).not_to accept('', 'SEPAX', 'urgp', 'Sepa', for: :service_level)
     end
   end
 
@@ -89,7 +89,7 @@ RSpec.describe SEPA::CreditTransferTransaction do
     end
 
     it 'does not allow invalid value' do
-      expect(SEPA::CreditTransferTransaction).not_to accept('HOLD', ['HOLD'], [{ info: 'Hold' }], [{ instruction_info: 'X' * 141 }],
+      expect(SEPA::CreditTransferTransaction).not_to accept('HOLD', ['HOLD'], [{ info: 'Hold' }],
                                                             for: :instructions_for_creditor_agent)
     end
   end
@@ -191,7 +191,7 @@ RSpec.describe SEPA::CreditTransferTransaction do
     it 'propagates contact details validation errors' do
       txn = SEPA::CreditTransferTransaction.new(
         name: 'Test AG', iban: SEPA::TestData::CT_TX_IBAN, amount: 100,
-        creditor_contact_details: SEPA::ContactDetails.new(name_prefix: 'INVALID')
+        creditor_contact_details: SEPA::ContactDetails.new(other_contacts: 'INVALID')
       )
       expect(txn.errors_on(:creditor_contact_details)).not_to be_empty
     end
@@ -205,22 +205,6 @@ RSpec.describe SEPA::CreditTransferTransaction do
   end
 
   describe 'Regulatory Reportings extended validation' do
-    it 'validates authority name max 140 characters' do
-      txn = SEPA::CreditTransferTransaction.new(
-        name: 'Test AG', iban: SEPA::TestData::CT_TX_IBAN, amount: 100,
-        regulatory_reportings: [{ authority: { name: 'X' * 141 } }]
-      )
-      expect(txn.errors_on(:regulatory_reportings).join).to include('authority name exceeds 140')
-    end
-
-    it 'validates authority country code format' do
-      txn = SEPA::CreditTransferTransaction.new(
-        name: 'Test AG', iban: SEPA::TestData::CT_TX_IBAN, amount: 100,
-        regulatory_reportings: [{ authority: { country: 'DEU' } }]
-      )
-      expect(txn.errors_on(:regulatory_reportings).join).to include('authority country must be a 2-letter code')
-    end
-
     it 'names the unknown keys, which would be lost' do
       {
         { indicateur: 'CRED' } => 'entry 0 has unknown keys: indicateur',
@@ -239,7 +223,6 @@ RSpec.describe SEPA::CreditTransferTransaction do
         [{ details: 'Info line' }] => 'entry 0 details must be an Array',
         [{ details: ['Info line'] }] => 'entry 0 detail 0 must be a Hash',
         [{ authority: 'Bundesbank' }] => 'entry 0 authority must be a Hash',
-        ([{ indicator: 'CRED' }] * 11) => 'maximum 10 entries',
         [{ details: [{ amount: { value: Float::NAN, currency: 'EUR' } }] }] => 'entry 0 detail 0 amount value must be finite'
       }.each do |reportings, message|
         expect(SEPA::CreditTransferTransaction.new(regulatory_reportings: reportings).errors_on(:regulatory_reportings)).to eq([message])
@@ -262,28 +245,12 @@ RSpec.describe SEPA::CreditTransferTransaction do
       expect(txn.errors_on(:regulatory_reportings).join).to include('date must be a Date')
     end
 
-    it 'validates detail country code format' do
+    it 'validates detail amount requires a value' do
       txn = SEPA::CreditTransferTransaction.new(
         name: 'Test AG', iban: SEPA::TestData::CT_TX_IBAN, amount: 100,
-        regulatory_reportings: [{ details: [{ country: 'DEU' }] }]
+        regulatory_reportings: [{ details: [{ amount: { currency: 'EUR' } }] }]
       )
-      expect(txn.errors_on(:regulatory_reportings).join).to include('country must be a 2-letter code')
-    end
-
-    it 'validates detail amount requires value and currency' do
-      txn = SEPA::CreditTransferTransaction.new(
-        name: 'Test AG', iban: SEPA::TestData::CT_TX_IBAN, amount: 100,
-        regulatory_reportings: [{ details: [{ amount: { value: 100 } }] }]
-      )
-      expect(txn.errors_on(:regulatory_reportings).join).to include('amount must have :value and :currency')
-    end
-
-    it 'validates detail amount currency format' do
-      txn = SEPA::CreditTransferTransaction.new(
-        name: 'Test AG', iban: SEPA::TestData::CT_TX_IBAN, amount: 100,
-        regulatory_reportings: [{ details: [{ amount: { value: 100, currency: 'EU' } }] }]
-      )
-      expect(txn.errors_on(:regulatory_reportings).join).to include('amount currency invalid')
+      expect(txn.errors_on(:regulatory_reportings).join).to include('amount value must be numeric')
     end
 
     it 'validates detail amount value is numeric' do
@@ -300,14 +267,6 @@ RSpec.describe SEPA::CreditTransferTransaction do
         regulatory_reportings: [{ details: [{ type: 'A', type_proprietary: 'B' }] }]
       )
       expect(txn.errors_on(:regulatory_reportings).join).to include('mutually exclusive')
-    end
-
-    it 'validates detail type max 35 characters' do
-      txn = SEPA::CreditTransferTransaction.new(
-        name: 'Test AG', iban: SEPA::TestData::CT_TX_IBAN, amount: 100,
-        regulatory_reportings: [{ details: [{ type: 'X' * 36 }] }]
-      )
-      expect(txn.errors_on(:regulatory_reportings).join).to include('type too long')
     end
 
     it 'accepts valid regulatory reporting with all detail fields' do

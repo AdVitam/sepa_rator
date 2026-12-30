@@ -25,7 +25,8 @@ Installation, first examples and the choice of a profile (`country:`, `version:`
 
 A blank text counts as `nil`, but a blank code, reference or date is refused: leaving it out could change the payment.
 Only what the README and this page describe is public: anything else can change in any version.
-Lengths below are the widest ones: an older schema can be stricter, and the XSD has the last word in `to_xml`.
+Lengths below are the widest ones: an older schema can be stricter, and the XSD has the last word in `to_xml`. It is the
+only one to check those of addresses, contact details, instructions for the creditor's bank and regulatory reports.
 
 ## Message
 
@@ -67,7 +68,7 @@ Your own account: the debtor of a credit transfer, the creditor of a direct debi
 | `contact_details` | `SEPA::ContactDetails`, see [Contact details](#contact-details) |
 | `initiating_party_bic`, `initiating_party_lei` | Identify the sender of the file (`InitgPty`). Refused in a transaction's `creditor_account` |
 | `initiating_party_identifier` | Same, credit transfer only: the number some banks give for bulk payments |
-| `initiating_party_scheme` | Scheme of this identifier, max 35 characters. An ISO code (`BANK`, `CUST`, `SREN`, `TXID`, …) is written in `Cd`, any other name in `Prtry` |
+| `initiating_party_scheme` | Scheme of this identifier, max 35 characters. An ISO code (`BANK`, `CUST`, `SREN` for a SIREN, `SRET` for a SIRET, …) is written in `Cd` and must be uppercase, any other name goes in `Prtry` |
 | `debtor_identifier`, `debtor_identifier_scheme` | Credit transfer only: the same pair for the account holder (`Dbtr`), when the bank asks for it |
 
 ```ruby
@@ -114,7 +115,7 @@ A `Time` counts for the day it shows in its own zone: convert a UTC time first, 
 
 | Attribute | Notes |
 |---|---|
-| `service_level` | `SEPA`, another code of up to 4 characters where the [profile](#rules-by-profile) allows it, or `nil`. Default: `SEPA` in EUR, `nil` otherwise. An explicit `nil` is kept |
+| `service_level` | `SEPA`, another uppercase code of up to 4 characters where the [profile](#rules-by-profile) allows it, or `nil`. Default: `SEPA` in EUR, `nil` otherwise. An explicit `nil` is kept |
 | `local_instrument` | `INST` for an [instant transfer](#instant-credit-transfers), or `SDCL` with `:es` |
 | `category_purpose` | Purpose of the whole batch, max 4 characters (`SALA`, …) |
 | `clearing_id` | National bank code of the creditor: domestic [Swiss](#switzerland) payments and ISO profiles only |
@@ -129,7 +130,7 @@ See also [Instructions for the banks](#instructions-for-the-banks) and [Regulato
 |---|---|
 | `mandate_id` | **Required**, max 35 characters |
 | `mandate_date_of_signature` | **Required**, not in the future |
-| `electronic_signature` | Reference of the validation of an electronic mandate, max 1025 characters, written as is. Required for an EPC e-mandate, forbidden for a paper one: the gem does not know which one yours is |
+| `electronic_signature` | Reference of the validation of an electronic mandate, max 1025 characters, on one line, never transliterated. Required for an EPC e-mandate, forbidden for a paper one: the gem does not know which one yours is |
 | `local_instrument` | `CORE` (default) or `B2B`, the same for the whole message |
 | `sequence_type` | `OOFF` (default), `FRST`, `RCUR` or `FNAL` |
 | `creditor_account` | `SEPA::CreditorAccount` to use instead of the message account. When every transaction has one, the message account only names the sender: its `iban` and `bic` are not written, its `address`, `agent_lei` and `clearing_id` are refused, and in AT its `contact_details` |
@@ -277,15 +278,15 @@ What the gem leaves to you, because it depends on your bank or on your contract:
 | Austria | `service_level: 'SDVA'` asks for a same-day transfer in `:v03` and `:v09`, if agreed with your bank. `debtor_agent_instruction: 'VoPOptIn'` or `'VoPOptOut'` chooses the verification of payee in `:v09`, if agreed with your bank. PSA ignores the addresses of `:v03` and `:v02` |
 | Belgium | A `:v02` direct debit writes the creditor identifier in `InitgPty`, never your company number: ask your bank if it accepts that |
 | Croatia | The national format (`scthr:` and `sddhr:` namespaces) is not written: ask your bank whether it takes the ISO one |
-| Finland | Banks ask for the payer identifier of your contract: `debtor_identifier`, with `debtor_identifier_scheme: 'BANK'` |
+| Finland | Banks ask for the payer identifier of your contract: `debtor_identifier`, with `debtor_identifier_scheme: 'BANK'`. Nordea Corporate Access also requires your signer ID: `initiating_party_identifier`, with `initiating_party_scheme: 'CUST'` |
 | France | One `regulatory_reportings` entry at most per transfer |
-| Ireland | Bank of Ireland requires `initiating_party_identifier` in a credit transfer |
+| Ireland | Bank of Ireland requires `initiating_party_identifier` in a credit transfer: the SEPA equivalent of your OIN, not the OIN itself |
 | Italy | The CBI format is not written: only some banks take the ISO one |
 | Monaco | Use `country: :fr`: the CFONB guide covers it |
 | Netherlands | A payment reference (_betalingskenmerk_) takes `structured_remittance_issuer: 'CUR'` and its digits, without spaces |
-| Slovakia | Some banks require payment symbols in the reference (`/VS…/SS…/KS…`). It starts with a `/`, which is refused: use a [custom profile](#custom-profiles) without `Rules::References` |
+| Slovakia | KB SK requires payment symbols in the reference of a direct debit (`/VS…/SS…/KS…`). It starts with a `/`, which is refused: use a [custom profile](#custom-profiles) without `Rules::References` |
 | Spain | `local_instrument: 'SDCL'` asks for a same-day transfer, if agreed with your bank. `initiating_party_identifier` is your NIF and suffix, 12 characters, unless agreed otherwise. An `RF…` reference takes `structured_remittance_issuer: 'ISO'` |
-| United Kingdom | In GBP, `service_level` selects the scheme: `URGP` or `SDVA` for CHAPS, depending on the bank; `NURG` for a Faster Payment at Danske Bank, for Bacs at Nordea. HSBC requires one, others have a default. Accounts need an IBAN, not a sort code: this rules out Bacs and Faster Payments at HSBC, and domestic payments at NatWest and RBS |
+| United Kingdom | In GBP, `service_level` selects the scheme: `URGP` or `SDVA` for CHAPS, depending on the bank; `NURG` for a Faster Payment at Danske Bank, for Bacs at Nordea, which also applies it by default. HSBC requires a code. Faster Payments at Nordea need `URNS` on each transaction, which is not supported. Accounts need an IBAN, not a sort code: this rules out Bacs and Faster Payments at HSBC, and domestic payments at NatWest and RBS. Their international payments, SEPA included, require the payment type `04`: `debtor_agent_instruction: '04'` in `:v09`, `category_purpose: '04'` in `:v03` |
 
 ## Remittance information
 
@@ -338,7 +339,7 @@ For your account (`contact_details`) and the other party (`creditor_contact_deta
 |---|---|
 | `name_prefix` | `DOCT`, `MADM`, `MISS`, `MIST`, or `MIKS` from `:v09`/`:v08` |
 | `name` | 140 |
-| `phone_number`, `mobile_number`, `fax_number` | 30, as `+33-123456789` |
+| `phone_number`, `mobile_number`, `fax_number` | 30 after the prefix, as `+33-123456789` |
 | `email_address` | 2048, 256 in `:v13`/`:v12` |
 | `email_purpose`, `job_title`, `responsibility` | 35, from `:v09`/`:v08` |
 | `department` | 70, from `:v09`/`:v08` |
@@ -428,9 +429,9 @@ A field the schema does not have raises `SEPA::SchemaValidationError`. National 
 | Initiation source, `credit_transfer_mandate_*`, `instruction_for_debtor_agent_code` | `:v13` | |
 
 DK and AT have no `:v13`/`:v12` schema of their own: these versions use the ISO one and accept every field except
-`clearing_id`. The old EPC schemas refuse all of these fields except the unstructured form of `address` and, in credit
-transfers, `initiating_party_scheme`. In AT `:v03`/`:v02` and `:v09`/`:v08`, only one of the `initiating_party_*`
-identifiers is allowed: it is written instead of your name in `InitgPty`.
+`clearing_id`. The old EPC schemas refuse all of these fields except the unstructured form of `address`, `purpose_code`
+and, in credit transfers, `category_purpose` and `initiating_party_scheme`. In AT `:v03`/`:v02` and `:v09`/`:v08`, only
+one of the `initiating_party_*` identifiers is allowed: it is written instead of your name in `InitgPty`.
 
 ## Errors
 
@@ -542,7 +543,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `category_purpose: 'INST'` was documented for instant transfers | Use `local_instrument: 'INST'` |
 | A transaction is frozen once added, and so are `transactions` and `grouped_transactions` | Set everything in `add_transaction` |
 | The account is checked against the profile in `to_xml`, no longer in `new` | Rescue `SEPA::ValidationError` there |
-| What the schema refuses (a field it lacks, an address form it does not take, a missing BIC in the old EPC schemas) fails in `to_xml`, not in `add_transaction` | Rescue `SEPA::SchemaValidationError` too, or `SEPA::Error` |
+| What the schema refuses (a field it lacks, an address form it does not take, a missing BIC in the old EPC schemas, a wrong length or code in an address, a contact, an instruction for the creditor's bank or a regulatory report) fails in `to_xml`, not in `add_transaction` | Rescue `SEPA::SchemaValidationError` too, or `SEPA::Error` |
 | `service_level: nil` is kept in EUR, no longer replaced by `SEPA`, and refused by the SEPA profiles | Omit it, or pass `SEPA` |
 | A blank text counts as `nil`: a blank `remittance_information` is left out of the file instead of being refused | Check it before, if it is required |
 | `original_creditor_account` with an IBAN, a BIC or a LEI, which were ignored, is refused | Keep the former name and identifier |
@@ -551,7 +552,7 @@ Each one reads the attribute of the same name (`:lei` for the LEI) unless `field
 | `:es` refuses instant and ordinary transfers in one message | Write one file each |
 | `:be` refuses an invalid `BBA` reference and, in a direct debit, a [structured reference](#remittance-information) without the issuer `BBA` or `ISO` | Pass the 12 digits, and `structured_remittance_issuer` |
 | `SEPA::Profiles::NL` is gone: it added a rule no Dutch guide has | Use `country: :nl`, or `SEPA::Profiles::EPC` |
-| An `initiating_party_scheme` that is an ISO code, such as `BANK` or `SREN`, is written in `Cd` instead of `Prtry`; `SIREN` does not change | Check that your bank reads it there |
+| An `initiating_party_scheme` that is an ISO code, such as `BANK` or `SREN`, is written in `Cd` instead of `Prtry`, and refused in lowercase; `SIREN` does not change | Check that your bank reads it there |
 | `ChrgBr` defaults to `SLEV` with the `SEPA` service level only, no longer with `URGP` | Pass `charge_bearer`, if your bank wants it |
 | Structured and hybrid addresses need a town, a country alone is refused | Set `town_name`, or `address_line1` where only the [unstructured form](#addresses) is accepted |
 | `\|` is refused in `message_identification`, `creation_date_time` must be a full ISO 8601 date and time | Pass a `Time` |

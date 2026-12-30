@@ -27,12 +27,13 @@ module SEPA
 
     validates_inclusion_of :credit_transfer_mandate_frequency, in: FREQUENCY_CODES, allow_nil: true
     validates_length_of :service_level, :category_purpose, :instruction_for_debtor_agent_code, within: 1..4, allow_nil: true
+    validates_format_of :service_level, without: /[a-z]/, message: 'must be uppercase', allow_nil: true
     validates_length_of :local_instrument, :clearing_id, within: 1..35, allow_nil: true
     validates_length_of :credit_transfer_mandate_id, maximum: 35
     validates_length_of :debtor_agent_instruction, :instruction_for_debtor_agent, maximum: 140
     validates_with NestedModelValidator, attributes: :creditor_address, with: Address
     validates_with NestedModelValidator, attributes: :creditor_contact_details, with: ContactDetails
-    validate :validate_instructions_for_creditor_agent
+    validate { each_entry(:instructions_for_creditor_agent, %i[code instruction_info]) }
     validate :validate_regulatory_reportings
 
     validates_each :credit_transfer_mandate_date_of_signature, allow_nil: true do |record, attribute, date|
@@ -52,15 +53,5 @@ module SEPA
     def references = { **super, credit_transfer_mandate_id: credit_transfer_mandate_id }
 
     def postal_addresses = { creditor_address: creditor_address }
-
-    private
-
-    def validate_instructions_for_creditor_agent
-      each_entry(:instructions_for_creditor_agent, %i[code instruction_info]) do |instruction, label|
-        next unless instruction[:instruction_info].to_s.length > 140
-
-        errors.add(:instructions_for_creditor_agent, "#{label} instruction_info must be 1-140 characters")
-      end
-    end
   end
 end

@@ -41,23 +41,17 @@ RSpec.describe SEPA::DebtorAccount do
     end
   end
 
-  describe :initiating_party_identifier do
-    it 'accepts valid values up to 256 characters' do
-      expect(SEPA::DebtorAccount).to accept(nil, 'DE98ZZZ09999999999', 'X' * 256, for: :initiating_party_identifier)
-    end
-
-    it 'does not accept values exceeding 256 characters' do
-      expect(SEPA::DebtorAccount).not_to accept('X' * 257, for: :initiating_party_identifier)
-    end
-  end
-
   describe :initiating_party_scheme do
     it 'accepts valid values up to 35 characters' do
-      expect(SEPA::DebtorAccount).to accept(nil, 'SIREN', 'X' * 35, for: :initiating_party_scheme)
+      expect(SEPA::DebtorAccount).to accept(nil, 'BANK', 'siren', 'X' * 35, for: :initiating_party_scheme)
     end
 
     it 'does not accept values exceeding 35 characters' do
       expect(SEPA::DebtorAccount).not_to accept('X' * 36, for: :initiating_party_scheme)
+    end
+
+    it 'does not accept an ISO code in lowercase' do
+      expect(SEPA::DebtorAccount).not_to accept('bank', 'Bank', for: :initiating_party_scheme)
     end
 
     it 'requires an initiating party identifier' do
@@ -68,23 +62,17 @@ RSpec.describe SEPA::DebtorAccount do
     end
   end
 
-  describe :debtor_identifier do
-    it 'accepts valid values up to 256 characters' do
-      expect(SEPA::DebtorAccount).to accept(nil, '1234567-8', 'X' * 256, for: :debtor_identifier)
-    end
-
-    it 'does not accept values exceeding 256 characters' do
-      expect(SEPA::DebtorAccount).not_to accept('X' * 257, for: :debtor_identifier)
-    end
-  end
-
   describe :debtor_identifier_scheme do
     it 'accepts valid values up to 35 characters' do
-      expect(SEPA::DebtorAccount).to accept(nil, 'BANK', 'X' * 35, for: :debtor_identifier_scheme)
+      expect(SEPA::DebtorAccount).to accept(nil, 'BANK', 'siren', 'X' * 35, for: :debtor_identifier_scheme)
     end
 
     it 'does not accept values exceeding 35 characters' do
       expect(SEPA::DebtorAccount).not_to accept('X' * 36, for: :debtor_identifier_scheme)
+    end
+
+    it 'does not accept an ISO code in lowercase' do
+      expect(SEPA::DebtorAccount).not_to accept('bank', 'Bank', for: :debtor_identifier_scheme)
     end
 
     it 'requires a debtor identifier' do

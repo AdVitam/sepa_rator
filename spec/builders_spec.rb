@@ -226,6 +226,22 @@ RSpec.describe SEPA::Builders do
       end
     end
 
+    it 'never writes the identifier of one party in the other' do
+      initiator = { initiating_party_identifier: 'INITIATOR', initiating_party_scheme: 'CUST' }
+      debtor = { debtor_identifier: 'DEBTOR' }
+      identifiers = lambda do |account|
+        doc = Nokogiri::XML(ct_xml(SEPA::Profiles::ISO::SCT_09, {}, account)).remove_namespaces!
+        [doc.xpath('//InitgPty/Id//Othr//text()[normalize-space()]').map(&:text),
+         doc.xpath('//Dbtr/Id//Othr//text()[normalize-space()]').map(&:text)]
+      end
+
+      expect(identifiers.call(initiator)).to eq([%w[INITIATOR CUST], []])
+      expect(identifiers.call(debtor)).to eq([[], %w[DEBTOR]])
+      expect(identifiers.call({ **initiator, **debtor })).to eq([%w[INITIATOR CUST], %w[DEBTOR]])
+      expect(identifiers.call({ initiating_party_identifier: 'INITIATOR', **debtor, debtor_identifier_scheme: 'BANK' }))
+        .to eq([%w[INITIATOR], %w[DEBTOR BANK]])
+    end
+
     it 'writes the debtor identifier between the address and the contact details' do
       account = { debtor_identifier: 'ID123', debtor_identifier_scheme: 'BANK',
                   address: SEPA::Address.new(country_code: 'FI', town_name: 'Helsinki'), contact_details: SEPA::ContactDetails.new(name: 'Contact') }

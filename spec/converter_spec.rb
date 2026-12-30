@@ -112,6 +112,7 @@ RSpec.describe SEPA::Converter do
       %i[address contact_details creditor_address creditor_contact_details debtor_address debtor_contact_details
          creditor_account original_creditor_account batch_booking same_mandate_new_debtor_agent]
     end
+    let(:left_to_the_schema) { %i[name_prefix preferred_method] }
 
     {
       SEPA::DebtorAccount => %i[name],
@@ -135,7 +136,7 @@ RSpec.describe SEPA::Converter do
           instance.public_send(:"#{field}=", blank)
 
           expect([field, instance.public_send(field).nil?]).to eq([field, texts.include?(field)])
-          expect([field, instance.errors_on(field)]).not_to eq([field, []]) unless texts.include?(field)
+          expect([field, instance.errors_on(field)]).not_to eq([field, []]) unless [*texts, *left_to_the_schema].include?(field)
         end
       end
     end

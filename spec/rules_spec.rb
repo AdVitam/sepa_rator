@@ -61,6 +61,20 @@ RSpec.describe SEPA::Rules do
     end
   end
 
+  { 'es.sct.09' => { local_instrument: 'SDCL' }, 'at.sct.09' => { service_level: 'SDVA' } }.each do |id, same_day|
+    describe "same-day transfer in #{id}" do
+      let(:profile) { SEPA::ProfileRegistry[id] }
+
+      it_behaves_like 'a payment rule', :transfer,
+                      accepted: [same_day, { **same_day, charge_bearer: 'SLEV' }, { **same_day, amount: '999999999.99' }],
+                      rejected: {
+                        { **same_day, charge_bearer: 'SHAR' } => /charge_bearer "SHAR" is not allowed/,
+                        { **same_day, clearing_id: '12345' } => /clearing_id "12345" is not allowed/,
+                        { **same_day, amount: '1000000000' } => /amount 1000000000\.0 is not allowed/
+                      }
+    end
+  end
+
   it 'lets ES mix SDCL with ordinary transfers, not with instant ones' do
     [SEPA::Profiles::ES::SCT_03, SEPA::Profiles::ES::SCT_09, SEPA::Profiles::ES::SCT_13].each do |profile|
       message = lambda do |instruments|
