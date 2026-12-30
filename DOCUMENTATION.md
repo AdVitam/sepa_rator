@@ -286,7 +286,7 @@ What the gem leaves to you, because it depends on your bank or on your contract:
 | Netherlands | A payment reference (_betalingskenmerk_) takes `structured_remittance_issuer: 'CUR'` and its digits, without spaces |
 | Slovakia | Some banks require payment symbols in the reference (`/VS…/SS…/KS…`). It starts with a `/`, which is refused: use a [custom profile](#custom-profiles) without `Rules::References` |
 | Spain | `local_instrument: 'SDCL'` asks for a same-day transfer, if agreed with your bank. `initiating_party_identifier` is your NIF and suffix, 12 characters, unless agreed otherwise. An `RF…` reference takes `structured_remittance_issuer: 'ISO'` |
-| United Kingdom | In GBP, `service_level` selects the scheme: `URGP` or `SDVA` for CHAPS, depending on the bank; `NURG` for a Faster Payment at Danske Bank, for Bacs at Nordea. HSBC requires one, others have a default. Accounts need an IBAN, not a sort code: this rules out Bacs and Faster Payments at HSBC, and domestic payments at NatWest and RBS |
+| United Kingdom | In GBP, `service_level` selects the scheme: `URGP` or `SDVA` for CHAPS, depending on the bank; `NURG` for a Faster Payment at Danske Bank, for Bacs at Nordea, which also applies it by default. HSBC requires a code. Faster Payments at Nordea need `URNS` on each transaction, which is not supported. Accounts need an IBAN, not a sort code: this rules out Bacs and Faster Payments at HSBC, and domestic payments at NatWest and RBS |
 
 ## Remittance information
 

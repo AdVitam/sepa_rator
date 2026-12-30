@@ -91,6 +91,15 @@ RSpec.describe SEPA::Profiles::AT do
       expect(xml).to validate_against('at/pain.008.001.08.at.004.xsd')
     end
 
+    [described_class::SCT_03, described_class::SCT_09].each do |profile|
+      it "takes the scheme BANK in InitgPty, next to a debtor identifier, on #{profile.id}" do
+        xml = psa_message(profile, initiating_party_identifier: 'ACME-001', initiating_party_scheme: 'BANK', debtor_identifier: 'ACME-002').to_xml
+
+        expect(xml).to have_xml('//GrpHdr/InitgPty/Id/OrgId/Othr/SchmeNm/Cd', 'BANK')
+        expect(xml).to have_xml('//PmtInf/Dbtr/Id/OrgId/Othr/Id', 'ACME-002')
+      end
+    end
+
     it 'writes the initiating party identifier alone for a debtor' do
       xml = psa_message(described_class::SCT_09, initiating_party_identifier: 'ACME-001').to_xml
 
@@ -152,11 +161,11 @@ RSpec.describe SEPA::Profiles::AT do
     end
   end
 
-  it 'ships the ISO organisation codes that XmlBuilder writes in Cd' do
+  it 'ships the ISO organisation codes that XmlBuilder writes in Cd, all but USID' do
     codes = Nokogiri::XML(File.read('sepa_rator-at/lib/schema/at/pain.001.codelists.xsd'))
                     .xpath("//*[@name='ISO_ExternalOrganisationIdentification1Code']//*[local-name()='enumeration']/@value")
 
-    expect(SEPA::XmlBuilder::ORGANISATION_SCHEME_CODES).to match_array(codes.map(&:value))
+    expect(SEPA::XmlBuilder::ORGANISATION_SCHEME_CODES).to contain_exactly(*codes.map(&:value), 'USID')
   end
 
   describe 'ISO-based v12/v13' do

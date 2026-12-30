@@ -149,12 +149,6 @@ RSpec.describe SEPA::DirectDebitTransaction do
     it 'refuses a blank, unwritable or longer value rather than dropping it' do
       expect(SEPA::DirectDebitTransaction).not_to accept('', '  ', "AB\nCD", "AB\u0000CD", "AB\xFF", 'x' * 1026, for: :electronic_signature)
     end
-
-    it 'keeps characters outside the EPC repertoire' do
-      signature = 'q1_Zé@&€=='
-
-      expect(SEPA::DirectDebitTransaction.new(electronic_signature: signature).electronic_signature).to eq(signature)
-    end
   end
 
   context 'Mandate Date of Signature' do

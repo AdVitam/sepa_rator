@@ -45,7 +45,7 @@ module SEPA
     ].freeze
 
     # `ExternalOrganisationIdentification1Code`; any other scheme is proprietary.
-    ORGANISATION_SCHEME_CODES = %w[BANK BDID BOID CBID CHID CINC COID CUST DUNS EMPL GS1G SREN SRET TXID].freeze
+    ORGANISATION_SCHEME_CODES = %w[BANK BDID BOID CBID CHID CINC COID CUST DUNS EMPL GS1G SREN SRET TXID USID].freeze
 
     def build_postal_address(builder, address)
       return unless address
